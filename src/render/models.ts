@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mat, stripeTex, letterTex, sweaterTex, arrowTex, crackTex, glowTex } from './materials';
 import { detailHero } from './heroDetail';
+import { buildExtraHero } from './heroes2';
 import type { HeroId, EnemyKind, BossKind } from '../sim/types';
 
 type G = THREE.Group;
@@ -115,12 +116,13 @@ export function buildHero(id: HeroId): Rig {
       armL = limb(0.7, 0.16, sweater, 0, 1.45, 0.82, skin); armR = limb(0.7, 0.16, sweater, 0, 1.45, -0.82, skin);
       legL = limb(0.55, 0.2, jeans, 0, 0.55, 0.3, black); legR = limb(0.55, 0.2, jeans, 0, 0.55, -0.3, black); height = 2.6; break;
     }
+    default: { const x = buildExtraHero(id, body, head); armL = x.armL; armR = x.armR; legL = x.legL; legR = x.legR; height = x.height; ball = x.ball; break; }
   }
   detailHero(id, { body, head, armL, armR, legL, legR });
   body.add(legL, legR, armL, armR);
   if (ball) { ball.visible = false; root.add(ball); }
   // Normalise to approx 1.7-2.0 collision heights
-  const targets: Record<HeroId, number> = { frosty: 1.75, elf: 1.5, reindeer: 1.85, mallsanta: 1.75, realsanta: 1.95, fatman: 1.9 };
+  const targets: Record<HeroId, number> = { frosty: 1.75, elf: 1.5, reindeer: 1.85, mallsanta: 1.75, realsanta: 1.95, fatman: 1.9, crumb: 1.6, nutcracker: 1.9, waddles: 1.5, bruno: 1.95, halo: 1.6, cinder: 1.55, tintin: 1.8, flurry: 1.5, shelfie: 1.35, yule: 1.7 };
   const s = targets[id] / height; root.scale.setScalar(s);
   const center = height * 0.4; spin.position.y = center; body.position.y = -center;
   const mats = collectMats(root);

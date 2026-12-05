@@ -142,24 +142,25 @@ export class Game {
   private special() {
     const p = this.p, h = HEROES[p.hero], inp = this.input;
     p.specialCd = 1.0;
-    switch (p.hero) {
-      case 'frosty': p.snowT = 1.3; p.vx = p.facing * 16; p.specialCd = 2.2; this.emit('special', p.x, p.y, 0); break;
-      case 'elf': {
+    switch (h.kind) {
+      case 'roll': p.snowT = h.spT; p.vx = p.facing * h.spS; p.specialCd = h.spCd; this.emit('special', p.x, p.y, 0); break;
+      case 'hook': {
         let tgt: Anchor | null = null, best = 99;
         for (const a of this.level.anchors) { const dx = (a.x - p.x) * p.facing; if (dx > -1.5 && dx < 8 && Math.abs(a.y - (p.y + 1)) < 7 && Math.abs(a.x - p.x) < best) { best = Math.abs(a.x - p.x); tgt = a; } }
         if (tgt) { p.mode = 'hook'; p.hookTarget = tgt; p.hookT = 0; p.specialCd = 0.6; this.emit('hook', tgt.x, tgt.y, 0); }
-        else { p.dashT = 0.28; p.dashSp = 17; p.vy = 0; p.specialCd = 0.9; this.emit('special', p.x, p.y, 0); }
+        else { p.dashT = h.spT; p.dashSp = h.spS; p.vy = 0; p.specialCd = h.spCd; this.emit('special', p.x, p.y, 0); }
         break;
       }
-      case 'reindeer': p.dashT = 0.5; p.dashSp = 19; p.vy = Math.max(p.vy, 0); p.specialCd = 1.1; this.emit('special', p.x, p.y, 0); break;
-      case 'mallsanta':
-        this.projectiles.push({ id: this.nextPid++, kind: 'gift', x: p.x + p.facing * 0.7, y: p.y + 1.1, vx: p.facing * 14 + p.vx * 0.3, vy: 7, r: 0.4, life: 2.2, friendly: true, warn: 0 });
-        p.specialCd = 0.5; this.emit('throw', p.x, p.y + 1, 0); break;
-      case 'realsanta': p.spinT = 0.5; p.vy = Math.max(p.vy, 3.5); p.specialCd = 1.0; this.emit('spin', p.x, p.y + 1, 0); break;
-      case 'fatman':
+      case 'dash': p.dashT = h.spT; p.dashSp = h.spS; p.vy = Math.max(p.vy, 0); p.specialCd = h.spCd; this.emit('special', p.x, p.y, 0); break;
+      case 'throw':
+        this.projectiles.push({ id: this.nextPid++, kind: 'gift', x: p.x + p.facing * 0.7, y: p.y + 1.1, vx: p.facing * h.spS + p.vx * 0.3, vy: 7, r: 0.4, life: 2.2, friendly: true, warn: 0 });
+        p.specialCd = h.spCd; this.emit('throw', p.x, p.y + 1, 0); break;
+      case 'spin': p.spinT = h.spT; p.vy = Math.max(p.vy, 3.5); p.specialCd = h.spCd; this.emit('spin', p.x, p.y + 1, 0); break;
+      case 'quake':
         if (!p.onGround) { p.pounding = true; p.vy = -38; p.vx *= 0.2; }
-        else { this.radial(p.x, p.y + 0.4, 4.6, true); this.shake = Math.max(this.shake, 0.9); this.emit('quake', p.x, p.y, 0); this.breakBrittleNear(p.x, p.y, 4.6); p.specialCd = 1.3; }
+        else { this.radial(p.x, p.y + 0.4, h.spS, true); this.shake = Math.max(this.shake, 0.9); this.emit('quake', p.x, p.y, 0); this.breakBrittleNear(p.x, p.y, h.spS); p.specialCd = h.spCd; }
         break;
+      case 'blast': this.radial(p.x + p.facing * 1.2, p.y + 0.9, h.spS, true); this.shake = Math.max(this.shake, 0.5); this.emit('quake', p.x + p.facing * 1.2, p.y, 0); this.breakBrittleNear(p.x, p.y, h.spS); p.specialCd = h.spCd; break;
     }
     void h; void inp;
   }

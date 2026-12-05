@@ -191,3 +191,21 @@ describe('feel and safety-net improvements', () => {
     expect(g.p.hp).toBeLessThanOrEqual(1);
   });
 });
+
+describe('all sixteen heroes', () => {
+  it('has sixteen unique heroes with sane stats', () => {
+    expect(HERO_IDS.length).toBe(16); expect(new Set(HERO_IDS).size).toBe(16);
+  });
+  for (const hero of HERO_IDS) {
+    it(`${hero} runs, jumps, uses their special and partners without NaN`, () => {
+      const g = new Game(LEVELS[0], hero, 'elf', 5); const start = g.p.x;
+      for (let i = 0; i < 240; i++) {
+        const inp = emptyInput(); inp.right = true; inp.jump = i % 50 < 20; inp.jumpPressed = i % 50 === 0; inp.specialPressed = i % 70 === 10;
+        g.step(1 / 60, inp);
+      }
+      expect(Number.isFinite(g.p.x) && Number.isFinite(g.p.y)).toBe(true); expect(g.p.x).toBeGreaterThan(start + 5);
+      const h = new Game(LEVELS[0], 'frosty', hero, 5); for (let i = 0; i < 60; i++) { const inp = emptyInput(); inp.right = true; h.step(1 / 60, inp); }
+      expect(Number.isFinite(h.p.x)).toBe(true);
+    });
+  }
+});

@@ -8,6 +8,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mat, noiseTex, stripeTex, crackTex, glowTex, arrowTex } from './materials';
 import * as M from './models';
+import { HERO_IDS } from '../sim/heroes';
 import { THEMES, skyFor, setDetail, addDetailLayer } from './themes';
 import type { ThemeCfg } from './themes';
 import { Particles, Ambient, Rings } from './fx';
@@ -71,7 +72,7 @@ export class GameRenderer {
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.3, 0.8, 0.92); this.composer.addPass(this.bloom);
     this.grade = new ShaderPass(GRADE); this.composer.addPass(this.grade); this.composer.addPass(new OutputPass()); this.smaa = new SMAAPass(); this.composer.addPass(this.smaa);
-    for (const id of ['frosty', 'elf', 'reindeer', 'mallsanta', 'realsanta', 'fatman'] as HeroId[]) { const r = M.buildHero(id); M.initRigMats(r); r.root.visible = false; this.rigs.set(id, r); this.dyn.add(r.root); }
+    for (const id of HERO_IDS) { const r = M.buildHero(id); M.initRigMats(r); r.root.visible = false; this.rigs.set(id, r); this.dyn.add(r.root); }
     this.setTheme('forest'); this.resize();
     window.addEventListener('resize', () => this.resize());
   }
@@ -273,7 +274,7 @@ export class GameRenderer {
   }
 
   private syncBackdrop(dt: number) {
-    if (this.cycle) { this.cycleT += dt; if (this.cycleT > 6) { this.cycleT = 0; const ids: HeroId[] = ['frosty', 'elf', 'reindeer', 'mallsanta', 'realsanta', 'fatman']; this.backdropHero = ids[(ids.indexOf(this.backdropHero) + 1) % ids.length]; } }
+    if (this.cycle) { this.cycleT += dt; if (this.cycleT > 6) { this.cycleT = 0; const ids: HeroId[] = HERO_IDS; this.backdropHero = ids[(ids.indexOf(this.backdropHero) + 1) % ids.length]; } }
     const rig = this.heroRig(this.backdropHero);
     for (const [id, r] of this.rigs) r.root.visible = id === this.backdropHero;
     const ang = this.time * 0.6; const slot = (this.time % 9);

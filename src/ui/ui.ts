@@ -39,18 +39,19 @@ export class UI {
       grid.innerHTML = '';
       for (const id of HERO_IDS) {
         const d = HEROES[id], c = $(`<div class="card ${id === this.save.lead ? 'lead' : id === this.save.partner ? 'partner' : ''}"><div class="n">${d.name}${id === this.save.lead ? '<span class="badge">LEAD</span>' : ''}${id === this.save.partner ? '<span class="badge p">PARTNER</span>' : ''}</div><div class="t">${d.title}</div></div>`);
-        c.onmouseenter = () => { sel = id; this.h.previewHero(id); render(id); };
+        c.onpointerenter = () => { if (sel === id) return; sel = id; this.h.previewHero(id); render(id); };
         c.onclick = () => { this.h.sfx('ui'); if (id === this.save.partner) { this.h.pickPartner(this.save.lead); } this.h.pickLead(id); render(id); };
         c.oncontextmenu = e => { e.preventDefault(); if (id === this.save.lead) this.h.pickLead(this.save.partner); this.h.pickPartner(id); render(id); };
         grid.appendChild(c);
       }
       const d = HEROES[focus]; const bar = (label: string, v: number) => `<div style="display:flex;align-items:center;gap:8px;font-size:12px"><span style="width:60px;opacity:.8">${label}</span><span style="flex:1;height:8px;border-radius:0;background:rgba(255,255,255,.15);overflow:hidden"><span style="display:block;height:100%;width:${Math.round(Math.max(0.08, Math.min(1, v)) * 100)}%;background:linear-gradient(90deg,#ffd23f,#ff7a1a)"></span></span></div>`;
       const stats = bar('Speed', (d.speed - 6.5) / 3.5) + bar('Jump', (d.jumpV - 13) / 3) + bar('Power', (d.poundRadius - 1.8) / 2.6 + (d.knockResist ? 0.15 : 0)) + bar('Float', (d.glide ? 0.7 : 0) + (d.floaty ? 0.6 : 0) + (d.doubleJump ? 0.8 : 0.1));
-      info.innerHTML = `<h2 style="font-size:clamp(20px,2.4vw,32px)">${d.name}</h2><div style="opacity:.8;margin-bottom:.8vh">${d.title}</div><p>${d.blurb}</p><div style="margin:.6vh 0 1vh">${stats}</div><p><b>Special:</b> ${d.special}</p><p><b>Trait:</b> ${d.passive}</p><p><b>As partner:</b> ${d.partnerPerk}</p><p style="opacity:.7">Click = set lead. Right-click (or the buttons below) = set partner. Press Tab in a level to swap.</p>`;
+      info.innerHTML = `<h2 style="font-size:clamp(20px,2.4vw,32px)">${d.name}</h2><div style="opacity:.8;margin-bottom:.8vh">${d.title}</div><p>${d.blurb}</p><div style="margin:.6vh 0 1vh">${stats}</div><p><b>Special:</b> ${d.special}</p><p><b>Trait:</b> ${d.passive}</p><p><b>As partner:</b> ${d.partnerPerk}</p><div class="row" style="margin-top:1vh" data-k="hb"></div><p style="opacity:.7;font-size:.85em">Tap or click a hero to make them lead. Use the buttons here to pick your partner. Tab (or SWAP) in a level switches heroes.</p>`;
+      const hb = info.querySelector('[data-k="hb"]')!; const mk = (label: string, fn: () => void) => { const b = $<HTMLButtonElement>(`<button class="btn ghost" style="font-size:14px;padding:.4em 1em;min-width:0">${label}</button>`); b.onclick = () => { this.h.sfx('uiOk'); fn(); render(focus); }; hb.appendChild(b); };
+      mk('Make lead', () => { if (focus === this.save.partner) this.h.pickPartner(this.save.lead); this.h.pickLead(focus); }); mk('Make partner', () => { if (focus === this.save.lead) this.h.pickLead(this.save.partner); this.h.pickPartner(focus); });
     };
     render(sel); left.append(grid);
-    const pr = $('<div class="row" style="margin-top:1.5vh"></div>'); for (const id of HERO_IDS) { const b = $<HTMLButtonElement>(`<button class="btn ghost" style="font-size:13px;padding:.35em .8em">Partner: ${HEROES[id].name}</button>`); b.onclick = () => { this.h.sfx('ui'); if (id === this.save.lead) this.h.pickLead(this.save.partner); this.h.pickPartner(id); render(id); }; pr.appendChild(b); }
-    left.append(info, pr); info.style.margin = '1.5vh 0'; info.style.maxWidth = 'min(52vw,720px)'; row.append(left); s.appendChild(row);
+    row.style.gap = '1.5vw'; left.style.flex = '1'; info.style.maxWidth = 'min(34vw,440px)'; info.style.maxHeight = '72vh'; info.style.overflowY = 'auto'; row.append(left, info); s.appendChild(row);
     const foot = $('<div></div>'); foot.append(this.btn('◀ Back', 'ghost', () => this.h.title()), this.btn('Choose a level ▶', 'gold', () => this.h.map())); s.appendChild(foot); this.show(s);
   }
 

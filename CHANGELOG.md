@@ -46,3 +46,9 @@ Grade: tone curve softened so snow no longer blows out.
 - iPhone details: viewport-fit cover with notch safe areas, add-to-home-screen fullscreen meta tags, audio unlocks on first touch, "rotate your phone" screen in portrait.
 - Phone layout: world map scrolls sideways with snap, compact HUD and buttons on short screens, 44px+ tap targets, touch-friendly hints. First run on a touch device starts on Medium graphics.
 - Tested in an emulated iPhone 14 (landscape, touch events) in headless Chrome: move, jump, pause and rotate screen. Not tested on a physical iPhone, Safari audio, or real-device frame rate.
+
+# Ten new heroes (16 total)
+Crumb (gingerbread runner, Sugar Sprint dash), Colonel Crack (nutcracker, Crack Shot shockwave), Waddles (penguin, belly slide, flap glide), Bruno (polar bear, Paw Slam), Halo (angel, double jump, floaty, Halo Spin), Cinder (imp, double jump, Ember Dash), Private Tin (toy soldier, rapid Drum Roll throw), Flurry (snow fairy, glide, Snow Blink), Shelfie (elf on the shelf, double jump, hook), Yule (straw goat, Horn Charge).
+- Each has its own procedural model, stats, special and partner perk. Specials are now data driven (`kind`, `spT`, `spS`, `spCd`), and partner perks come from each hero's `perk`.
+- Hero select screen: four-column grid, info panel beside it with Make lead and Make partner buttons (works on touch).
+- 17 new tests cover all 16 heroes. Balance is untested by hand: stats and specials are my estimates.

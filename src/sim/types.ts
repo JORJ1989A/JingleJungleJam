@@ -3,7 +3,8 @@ export type PKind = 'ground' | 'ice' | 'oneway' | 'crumble' | 'bounce' | 'brittl
 export type ThemeId = 'forest' | 'ice' | 'ginger' | 'mall' | 'workshop';
 export type EnemyKind = 'coal' | 'nut' | 'gremlin' | 'drone' | 'hog';
 export type BossKind = 'gumdrop' | 'icicle' | 'gingerbrute' | 'mannequin' | 'king';
-export type HeroId = 'frosty' | 'elf' | 'reindeer' | 'mallsanta' | 'realsanta' | 'fatman';
+export type HeroId = 'frosty' | 'elf' | 'reindeer' | 'mallsanta' | 'realsanta' | 'fatman'
+  | 'crumb' | 'nutcracker' | 'waddles' | 'bruno' | 'halo' | 'cinder' | 'tintin' | 'flurry' | 'shelfie' | 'yule';
 export type LevelMode = 'normal' | 'autorun' | 'chase' | 'boss';
 
 export interface Platform {
