@@ -4,6 +4,9 @@ import type { HeroId } from '../sim/types';
 
 /** Fine surface detail: thousands of instanced tufts, stitches, flakes, feathers and sparkles grown over each hero. Counts scale with the graphics mode. */
 export const fine = { mult: 1 };
+/** High/Ultra/Super draw this many times more instanced fur/studs/sparkles than before (low tiers unchanged, so phones stay fast). */
+export const BOOST = 10;
+const eff = (m: number) => (m >= 3 ? m * BOOST : m);
 export function setHeroDetail(n: number) { fine.mult = n; }
 
 type Shape = 'tuft' | 'dot' | 'blade' | 'flake' | 'stud' | 'sparkle';
@@ -102,14 +105,14 @@ const SPECS = {
 
 const UP = new THREE.Vector3(0, 1, 0);
 /** Number of instanced details the hero gets at the current graphics mode. */
-export function fineCount(id: HeroId, mult = fine.mult) { return SPECS[id].reduce((a, l) => a + Math.floor(l.n * mult), 0); }
+export function fineCount(id: HeroId, mult = fine.mult) { return SPECS[id].reduce((a, l) => a + Math.floor(l.n * eff(mult)), 0); }
 
 export function addFineDetail(id: HeroId, body: THREE.Group, head: THREE.Group) {
   if (fine.mult <= 0) return;
   const rng = new Rng(id.length * 7919 + id.charCodeAt(0) * 31);
   const d = new THREE.Object3D(), col = new THREE.Color(), n = new THREE.Vector3(), q = new THREE.Quaternion();
   for (const l of SPECS[id]) {
-    const count = Math.floor(l.n * fine.mult); if (count <= 0) continue;
+    const count = Math.floor(l.n * eff(fine.mult)); if (count <= 0) continue;
     const mesh = new THREE.InstancedMesh(geo(l.shape), material(l.shape), count); mesh.castShadow = false; mesh.receiveShadow = false; mesh.frustumCulled = false;
     let made = 0, guard = 0;
     while (made < count && guard++ < count * 12) {

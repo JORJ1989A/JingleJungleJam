@@ -232,7 +232,7 @@ describe('determinism, saves and budgets', () => {
     s.settings.quality = 'low'; store['jingle-jungle-jam-save-v1'] = JSON.stringify(s); expect(loadSave().settings.quality).toBe('low');
   });
   it('keeps the fine hero detail inside a budget per hero at Ultra and Supercomputer', () => {
-    for (const id of HERO_IDS) { expect(fineCount(id, 10)).toBeLessThan(9000); expect(fineCount(id, 20)).toBeLessThan(18000); expect(fineCount(id, 10)).toBeGreaterThan(1500); }
+    for (const id of HERO_IDS) { expect(fineCount(id, 10)).toBeLessThan(90000); expect(fineCount(id, 20)).toBeLessThan(180000); expect(fineCount(id, 10)).toBeGreaterThan(15000); }
     setHeroDetail(1);
   });
   it('lets every hero clear the first level with the scripted bot', () => {

@@ -259,3 +259,25 @@ body.touch .help, body.touch .tag + * .hint { display:none; }
 /* 76 */ @media (prefers-contrast:more) { :root { --hair:rgba(255,255,255,.55); --mat:rgba(20,20,22,.94); } }
 /* 77 */ @media (max-width:760px) { .panel { max-width:98vw; } .range select { max-width:60%; } .navbar { margin:-2vh -3vw 6px; } }
 /* 78 */ @media (max-height:520px) { .overlay > .panel { max-height:96vh; overflow-y:auto; } .btn { min-height:38px; padding:.4em 1.2em; } }
+/* 79 */ .card .d, .card small { color:var(--label2); }
+/* 80 */ .hero-grid .card { scroll-margin:8px; }
+/* 81 */ .info h2 { text-align:left; margin-bottom:.2em; }
+/* 82 */ .info .btn { flex:1; }
+/* 83 */ [data-k="hb"] { display:flex; gap:6px; }
+/* 84 */ .lvl .t, .lvl b { font-weight:600; letter-spacing:-.01em; }
+/* 85 */ .worlds { gap:10px; }
+/* 86 */ .pause-hint, .help b { color:#fff; }
+/* 87 */ .keyrow:nth-child(odd) { background:rgba(36,36,38,.55); }
+/* 88 */ .toast, .hud .pill { box-shadow:0 4px 16px rgba(0,0,0,.25); }
+/* 89 */ .btn { text-wrap:balance; text-align:center; }
+/* 90 */ .overlay .panel { box-shadow:0 30px 80px rgba(0,0,0,.55); }
+/* 91 */ #rotate { background:rgba(28,28,30,.95); font-weight:600; letter-spacing:-.01em; }
+/* 92 */ .searchbox:focus { background:rgba(120,120,128,.5); outline:2px solid var(--ios-blue); }
+/* 93 */ .range:hover { background:rgba(44,44,46,.6); }
+/* 94 */ .confetti { pointer-events:none; }
+/* 95 */ .card.lead .n, .card.partner .n { padding-right:16px; }
+/* 96 */ .stat b { font-weight:600; }
+/* 97 */ .btn.gold:active, .btn.green:active { filter:brightness(.9); opacity:1; }
+/* 98 */ .navbar .btn:active { opacity:.4; background:transparent; }
+/* 99 */ input[type=range]:focus-visible::-webkit-slider-thumb { outline:3px solid var(--ios-blue); }
+/* 100 */ .overlay { -webkit-tap-highlight-color:transparent; }
