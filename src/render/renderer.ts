@@ -245,9 +245,9 @@ export class GameRenderer {
   private syncBackdrop(dt: number) {
     const rig = this.heroRig(this.backdropHero);
     for (const [id, r] of this.rigs) r.root.visible = id === this.backdropHero;
-    const ang = this.time * 0.6; rig.root.position.set(5, 0, 0); rig.root.rotation.y = Math.sin(ang) * 0.9 - 0.3;
+    const ang = this.time * 0.6; rig.root.position.set(5, 0, 0); rig.root.rotation.y = -1.15 + Math.sin(ang) * 0.4;
     M.poseRig(rig, { anim: 'idle', t: this.time, vx: 0, vy: 0, squash: 0, invuln: 0, facing: 1, speed: 0 });
-    const aspect = this.camera.aspect; const off = this.heroFocus ? 2.6 : 2.0; this.camera.position.set(5 - off - 0.4 + Math.sin(this.time * 0.2) * 0.6, 1.3, aspect < 1.4 ? 11 : 7.2); this.camera.lookAt(5 - off, 1.9, 0);
+    const aspect = this.camera.aspect; const off = this.heroFocus ? 2.6 : 3.4; this.camera.position.set(5 - off - 0.4 + Math.sin(this.time * 0.2) * 0.6, 1.3, aspect < 1.4 ? 11 : 7.2); this.camera.lookAt(5 - off, 1.9, 0);
     this.sun.position.set(5 - 6, 14, 10); this.lightTarget.position.set(5, 0, 0); this.ambient.update(dt, this.time, 5, 3);
   }
 
