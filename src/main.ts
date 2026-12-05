@@ -1,7 +1,7 @@
 import { GameRenderer, QUALITY_ORDER } from './render/renderer';
 import { Input } from './engine/input';
 import { AudioEngine } from './engine/audio';
-import { heroUnlocked, heroCost, unlockScore, loadSave, writeSave, defaultSave, DEFAULT_KEYS, encodeSave, decodeSave } from './engine/save';
+import { unlockFlags, heroUnlocked, heroCost, unlockScore, loadSave, writeSave, defaultSave, DEFAULT_KEYS, encodeSave, decodeSave } from './engine/save';
 import type { SaveData, Action } from './engine/save';
 import { UI } from './ui/ui';
 import { TouchControls, isTouchDevice } from './ui/touch';
@@ -56,6 +56,7 @@ class App {
   }
 
   private applySettings() {
+    unlockFlags.all = !!this.save.settings.unlockAll;
     const s = this.save.settings; this.renderer.reduceFlash = s.reduceFlash; this.renderer.shakeScale = s.shake ? 1 : 0; this.renderer.zoom = s.zoom;
     const z = String(s.textSize ?? 1); for (const id of ['ui', 'hud']) { const e = document.getElementById(id); if (e) (e.style as CSSStyleDeclaration & { zoom: string }).zoom = z; }
     if (this.overlay) this.overlay.style.display = s.showFps || this.muted ? 'block' : 'none';

@@ -6,7 +6,7 @@ import { moveBody } from '../src/sim/physics';
 import { makePlat, emptyInput } from '../src/sim/types';
 import type { HeroId, InputState } from '../src/sim/types';
 import { HEROES, HERO_IDS } from '../src/sim/heroes';
-import { heroUnlocked, heroCost, unlockScore } from '../src/engine/save';
+import { heroUnlocked, heroCost, unlockScore, unlockFlags } from '../src/engine/save';
 import { makeBot } from './bot';
 
 describe('physics', () => {
@@ -301,4 +301,8 @@ describe('boss tips', () => {
   it('teaches the dizzy-window the first time the boss is stunned', () => {
     const g = new Game(LEVELS[3], 'frosty', 'elf', 5, {}); const b = g.boss!; expect(b).toBeTruthy(); g.introT = 0; for (let i = 0; i < 5; i++) { b.state = 'stunned'; b.t = 0; g.step(1 / 60, emptyInput()); } expect(g.seenHints.has('b:stun')).toBe(true);
   });
+});
+
+describe('unlock all toggle', () => {
+  it('opens every hero when the flag is on', () => { unlockFlags.all = true; expect(HERO_IDS.every(i => heroUnlocked(i, {}))).toBe(true); unlockFlags.all = false; expect(HERO_IDS.filter(i => heroUnlocked(i, {})).length).toBe(8); });
 });
