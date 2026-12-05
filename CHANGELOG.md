@@ -52,3 +52,8 @@ Crumb (gingerbread runner, Sugar Sprint dash), Colonel Crack (nutcracker, Crack 
 - Each has its own procedural model, stats, special and partner perk. Specials are now data driven (`kind`, `spT`, `spS`, `spCd`), and partner perks come from each hero's `perk`.
 - Hero select screen: four-column grid, info panel beside it with Make lead and Make partner buttons (works on touch).
 - 17 new tests cover all 16 heroes. Balance is untested by hand: stats and specials are my estimates.
+
+# Fine hero detail (about 100x)
+- Every hero now grows thousands of instanced surface details: fur and felt tufts, knit bumps, feathers, straw blades, sugar crystals, scales, snowflakes, brass studs and glitter, placed over the body and head (`src/render/heroFine.ts`). Faces are kept clear.
+- Counts scale with the graphics mode. Average per hero: Potato 105, Medium 423, High about 1,270, Ultra 4,225, Supercomputer 8,450, on top of about 42 hand-built parts. At Ultra that is about 100x the previous detail. Heroes rebuild automatically when you change the mode.
+- Measured in headless Chrome only. Frame cost on real hardware is unmeasured (the extra detail is instanced and only the lead and partner are drawn).

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mat, stripeTex, letterTex, sweaterTex, arrowTex, crackTex, glowTex } from './materials';
 import { detailHero } from './heroDetail';
 import { buildExtraHero } from './heroes2';
+import { addFineDetail } from './heroFine';
 import type { HeroId, EnemyKind, BossKind } from '../sim/types';
 
 type G = THREE.Group;
@@ -118,7 +119,7 @@ export function buildHero(id: HeroId): Rig {
     }
     default: { const x = buildExtraHero(id, body, head); armL = x.armL; armR = x.armR; legL = x.legL; legR = x.legR; height = x.height; ball = x.ball; break; }
   }
-  detailHero(id, { body, head, armL, armR, legL, legR });
+  detailHero(id, { body, head, armL, armR, legL, legR }); addFineDetail(id, body, head);
   body.add(legL, legR, armL, armR);
   if (ball) { ball.visible = false; root.add(ball); }
   // Normalise to approx 1.7-2.0 collision heights

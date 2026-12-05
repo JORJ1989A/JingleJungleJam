@@ -9,6 +9,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mat, noiseTex, stripeTex, crackTex, glowTex, arrowTex } from './materials';
 import * as M from './models';
 import { HERO_IDS } from '../sim/heroes';
+import { setHeroDetail, fine } from './heroFine';
 import { THEMES, skyFor, setDetail, addDetailLayer } from './themes';
 import type { ThemeCfg } from './themes';
 import { Particles, Ambient, Rings } from './fx';
@@ -77,8 +78,15 @@ export class GameRenderer {
     window.addEventListener('resize', () => this.resize());
   }
 
+  /** Rebuild every hero rig so the fine surface detail matches the current graphics mode. */
+  rebuildHeroes() {
+    for (const r of this.rigs.values()) { this.dyn.remove(r.root); r.root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && (m as THREE.InstancedMesh).isInstancedMesh) (m as THREE.InstancedMesh).dispose(); }); }
+    this.rigs.clear();
+    for (const id of HERO_IDS) { const r = M.buildHero(id); M.initRigMats(r); r.root.visible = false; this.rigs.set(id, r); this.dyn.add(r.root); }
+  }
   setQuality(q: Quality) {
     const c = QCFG[q], was = this.quality; this.quality = q; setDetail(c.detail);
+    if (fine.mult !== c.detail) { setHeroDetail(c.detail); if (this.rigs.size) this.rebuildHeroes(); }
     this.renderer.shadowMap.enabled = c.shadow > 0; this.sun.castShadow = c.shadow > 0;
     if (c.shadow) { this.sun.shadow.mapSize.set(c.shadow, c.shadow); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
     this.bloom.enabled = c.bloom; this.smaa.enabled = c.smaa; this.resize();
