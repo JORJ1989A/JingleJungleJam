@@ -25,6 +25,7 @@ export type GameState = 'playing' | 'complete' | 'gameover';
 
 const approach = (v: number, t: number, d: number) => (v < t ? Math.min(t, v + d) : Math.max(t, v - d));
 
+const WORLD_SPEED = [1, 1.25, 1.1, 1.3, 1.4];
 export class Game {
   level: Level; p: Player; boss: Boss | null = null; projectiles: Proj[] = []; events: SimEvent[] = [];
   time = 0; levelTime = 0; candy = 0; lives: number; ornaments = new Set<number>(); letters: boolean[] = [false, false, false, false, false];
@@ -338,7 +339,7 @@ export class Game {
     this.emit('kill', e.x, e.y + e.h / 2, e.kind === 'nut' ? 1 : 0);
     this.addCandy(2);
   }
-  addCandy(n: number) { this.candy += n; while (this.candy >= 100) { this.candy -= 100; this.lives++; this.emit('life', this.p.x, this.p.y + 2, 0); this.toast('100 candy! Extra life!'); } }
+  addCandy(n: number) { this.candy += n; while (this.candy >= 65) { this.candy -= 65; this.lives++; this.emit('life', this.p.x, this.p.y + 2, 0); this.toast('65 candy! Extra life!'); } }
   breakCrate(c: { broken: boolean; x: number; y: number; contents: string; w: number; h: number }) {
     if (c.broken) return; c.broken = true; this.emit('crate', c.x, c.y + 0.5, 0);
     if (c.contents === 'candy') { this.addCandy(5); this.emit('candy', c.x, c.y + 1, 5); }
@@ -365,7 +366,7 @@ export class Game {
           if (e.hopT <= 0 && Math.abs(p.x - e.x) < 5.5 && p.y < e.y - 0.6 && p.y > e.y - 6 && p.mode === 'normal') { e.swoop = 1.0; e.sx = e.x; e.sy = e.y; e.tx = p.x; e.ty = p.y + 0.6; this.emit('swoop', e.x, e.y, 0); }
         }
       } else {
-        const speed = e.kind === 'nut' ? 1.6 : e.kind === 'hog' ? 1.9 : 2.3;
+        const speed = (e.kind === 'nut' ? 1.6 : e.kind === 'hog' ? 1.9 : 2.3) * (WORLD_SPEED[lv.def.world] ?? 1);
         if (e.kind === 'gremlin') {
           e.hopT -= dt;
           if (e.onGround) { e.vx = 0; if (e.hopT <= 0) { e.hopT = 1.2; e.dir = Math.abs(p.x - e.x) < 14 ? (p.x > e.x ? 1 : -1) : e.dir; if (!groundBelow(lv.platforms, e.x + e.dir * 3.4, e.y, 5)) e.dir *= -1; e.vy = 11.5; e.vx = e.dir * 3.6; } }
@@ -511,6 +512,12 @@ export class Game {
     const ahead = p.x + 9;
     for (const pl of lv.platforms) if (pl.r > p.x - 2 && pl.l < ahead) { const m = KINDS[pl.kind]; if (m) this.tip('k:' + pl.kind, m); }
     for (const z of lv.zones) if (z.r > p.x - 2 && z.l < ahead) this.tip('k:' + z.kind, z.kind === 'wind' ? 'Gusty wind! It pushes you along or against you. Lean into it.' : z.kind === 'honey' ? 'Sticky honey slows you down. Jump over the pools.' : 'Steam vent! Stand in it to float up to the high candy.');
+    if (this.boss) {
+      const b = this.boss;
+      if (b.state === 'telegraph') this.tip('b:tele', 'The boss is winding up. Get ready to dodge!');
+      if (b.state === 'attack') this.tip('b:' + b.attack, ({ charge: 'It charges! Jump over it or stand on high ground.', slam: 'It is jumping onto you. Keep moving, then run in when it lands.', shoot: 'It is firing. Stay moving and jump the shots.', rain: 'Look up! Things are falling. Find the gaps.', summon: 'It called helpers. Stomp them or avoid them.' } as Record<string, string>)[b.attack] ?? 'Dodge its attack!');
+      if (b.state === 'stunned') this.tip('b:stun', 'It is dizzy! Stomp it or roll into it now. That is the only time it can be hurt.');
+    }
     if (lv.anchors.some(a => a.x > p.x - 2 && a.x < ahead)) this.tip('k:hook', 'Hook anchors: heroes with a hook special (C) can swing from them.');
     if (lv.checkpoints.some(c => c.x > p.x - 2 && c.x < ahead)) this.tip('k:check', 'Checkpoints refill your hearts and are where you restart.');
     if (this.deathSpots.length >= 3) {

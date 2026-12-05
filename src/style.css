@@ -281,3 +281,8 @@ body.touch .help, body.touch .tag + * .hint { display:none; }
 /* 98 */ .navbar .btn:active { opacity:.4; background:transparent; }
 /* 99 */ input[type=range]:focus-visible::-webkit-slider-thumb { outline:3px solid var(--ios-blue); }
 /* 100 */ .overlay { -webkit-tap-highlight-color:transparent; }
+/* hero unlock lock state */ .card.locked { opacity:.55; } .card.locked .n { color:var(--label2); }
+/* title fits five buttons on short screens */
+.title-logo { font-size:clamp(34px,min(9vw,14vh),120px); }
+.tag { margin-bottom:2.2vh; }
+@media (max-height:700px) { .screen.center > .tag + div .btn { min-height:40px; padding:.45em 1.2em; font-size:clamp(14px,2.2vh,18px); } .screen.center > .tag + div { gap:4px; } }

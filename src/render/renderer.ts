@@ -234,7 +234,9 @@ export class GameRenderer {
 
   private ensureEnemy(id: number, kind: EnemyKind) {
     if (this.enemyMeshes.has(id)) return this.enemyMeshes.get(id)!;
-    const r = M.buildEnemy(kind); this.enemyMeshes.set(id, r); this.dyn.add(r.root); return r;
+    const r = M.buildEnemy(kind); const tint = ({ ice: 0x8fd0ff, ginger: 0xd8944f, mall: 0xff7acb, workshop: 0xa8a8c0 } as Record<string, number>)[this.mode === 'game' ? this.themeId : ''];
+    if (tint) r.root.traverse(o => { const mm = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (mm && mm.color && mm.emissiveIntensity < 0.5) mm.color.lerp(new THREE.Color(tint), 0.4); });
+    this.enemyMeshes.set(id, r); this.dyn.add(r.root); return r;
   }
   /** Heroes are built the first time they are needed, so start-up only pays for the lead and partner. */
   private heroRig(id: HeroId) { let r = this.rigs.get(id); if (!r) { r = M.buildHero(id); M.initRigMats(r); r.root.visible = false; this.rigs.set(id, r); this.dyn.add(r.root); } return r; }

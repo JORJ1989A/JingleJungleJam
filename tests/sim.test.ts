@@ -6,6 +6,7 @@ import { moveBody } from '../src/sim/physics';
 import { makePlat, emptyInput } from '../src/sim/types';
 import type { HeroId, InputState } from '../src/sim/types';
 import { HEROES, HERO_IDS } from '../src/sim/heroes';
+import { heroUnlocked, heroCost, unlockScore } from '../src/engine/save';
 import { makeBot } from './bot';
 
 describe('physics', () => {
@@ -282,5 +283,22 @@ describe('world mechanics', () => {
   it('honey caps running speed', () => {
     const g = new Game(LEVELS[8], 'frosty', 'elf', 5, {}); const z = g.level.zones.find(q => q.kind === 'honey')!; g.p.x = z.l + 0.5; g.p.y = z.b; const inp = emptyInput(); inp.right = true;
     for (let i = 0; i < 30; i++) g.step(1 / 60, inp); expect(Math.abs(g.p.vx)).toBeLessThanOrEqual(HEROES.frosty.speed * 0.5 + 0.01);
+  });
+});
+
+describe('hero unlocks', () => {
+  it('opens the first 8 free and the rest with points; all open by perfect play', () => {
+    expect(HERO_IDS.filter(i => heroUnlocked(i, {})).length).toBe(8);
+    const one = { w1l1: { ornaments: 3, letters: 5, time: 60, candy: 0, secrets: 0, perfect: false } };
+    expect(unlockScore(one)).toBe(6); expect(HERO_IDS.filter(i => heroUnlocked(i, one)).length).toBeGreaterThan(8);
+    const all: Record<string, any> = {}; LEVELS.forEach(l => { all[l.id] = { ornaments: l.boss ? 0 : 3, letters: l.boss ? 0 : 5, time: 1, candy: 0, secrets: 0, perfect: true }; });
+    expect(HERO_IDS.every(i => heroUnlocked(i, all))).toBe(true);
+  });
+  it('costs rise steadily', () => { for (let i = 9; i < HERO_IDS.length; i++) expect(heroCost(i)).toBeGreaterThan(heroCost(i - 1)); });
+});
+
+describe('boss tips', () => {
+  it('teaches the dizzy-window the first time the boss is stunned', () => {
+    const g = new Game(LEVELS[3], 'frosty', 'elf', 5, {}); const b = g.boss!; expect(b).toBeTruthy(); g.introT = 0; for (let i = 0; i < 5; i++) { b.state = 'stunned'; b.t = 0; g.step(1 / 60, emptyInput()); } expect(g.seenHints.has('b:stun')).toBe(true);
   });
 });

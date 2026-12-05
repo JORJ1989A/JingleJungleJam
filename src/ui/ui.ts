@@ -1,6 +1,6 @@
 import { HEROES, HERO_IDS } from '../sim/heroes';
 import { LEVELS, WORLDS } from '../sim/levels';
-import { ACTIONS, ACTION_LABEL } from '../engine/save';
+import { ACTIONS, ACTION_LABEL, heroUnlocked, heroCost, unlockScore } from '../engine/save';
 import type { Action, SaveData } from '../engine/save';
 import type { HeroId } from '../sim/types';
 import type { Game } from '../sim/game';
@@ -28,7 +28,7 @@ export class UI {
 
   title() {
     const s = $(`<div class="screen center"><div class="title-logo">Jingle<br><span>Jungle</span> Jam</div><div class="tag">A snowman, an elf, a reindeer and three very different Santas race to rescue the Golden Sleigh Bell.</div></div>`);
-    const row = $('<div></div>'); const started = this.save.unlocked > 0 || Object.keys(this.save.results).length > 0; row.append(this.btn(started ? '▶ Continue' : '▶ Play', 'gold', () => { if (!this.save.welcomed) { this.save.welcomed = true; this.h.persist(); this.help(() => this.h.map()); } else this.h.map(); }), this.btn('Heroes', 'green', () => this.h.heroes()), this.btn('How to play', 'ghost', () => this.help(() => this.h.title())), this.btn('Settings', 'ghost', () => this.h.settings()));
+    const row = $('<div></div>'); const started = this.save.unlocked > 0 || Object.keys(this.save.results).length > 0; const go = () => this.h.startLevel(Math.min(this.save.unlocked, LEVELS.length - 1)); row.append(this.btn(started ? '▶ Continue' : '▶ Play', 'gold', () => { if (!this.save.welcomed) { this.save.welcomed = true; this.h.persist(); this.help(go); } else go(); }), this.btn('Levels', 'green', () => this.h.map()), this.btn('Heroes', 'ghost', () => this.h.heroes()), this.btn('How to play', 'ghost', () => this.help(() => this.h.title())), this.btn('Settings', 'ghost', () => this.h.settings()));
     s.appendChild(row); s.appendChild($('<div class="help" style="position:static;margin-top:3vh">Arrows/WASD move · Space jump · Shift roll · C special · ↓ in air = ground pound · Tab swap partner · Esc pause · Gamepad supported</div>'));
     this.show(s);
   }
@@ -39,13 +39,20 @@ export class UI {
     let sel = this.save.lead; const render = (focus: HeroId) => {
       grid.innerHTML = '';
       let shown = 0;
-      for (const id of HERO_IDS) {
+      const GROUPS: [string, string][] = [['dash', 'Sprinters (dash)'], ['roll', 'Rollers'], ['throw', 'Throwers'], ['quake', 'Pounders (quake)'], ['spin', 'Spinners'], ['hook', 'Swingers (hook)'], ['blast', 'Blasters'], ['leap', 'Leapers']];
+      const score = unlockScore(this.save.results);
+      grid.appendChild($(`<div class="sect" style="grid-column:1/-1;margin:2px 4px">${HERO_IDS.filter(i => heroUnlocked(i, this.save.results)).length} of ${HERO_IDS.length} heroes unlocked · ${score} points (clear levels, collect ornaments and full MERRY)</div>`));
+      let lastGroup = '';
+      for (const id of [...HERO_IDS].sort((a, b) => GROUPS.findIndex(g => g[0] === HEROES[a].kind) - GROUPS.findIndex(g => g[0] === HEROES[b].kind))) {
         if (q && !(HEROES[id].name + ' ' + HEROES[id].title).toLowerCase().includes(q)) continue; shown++;
+        const gk = HEROES[id].kind; if (gk !== lastGroup) { lastGroup = gk; grid.appendChild($(`<div class="sect" style="grid-column:1/-1;margin:8px 4px 2px">${GROUPS.find(g => g[0] === gk)![1]}</div>`)); }
+        const open = heroUnlocked(id, this.save.results), need = heroCost(HERO_IDS.indexOf(id)) - score;
         const d = HEROES[id], c = $(`<div class="card ${id === this.save.lead ? 'lead' : id === this.save.partner ? 'partner' : ''}"><div class="n">${d.name}${id === this.save.lead ? '<span class="badge">LEAD</span>' : ''}${id === this.save.partner ? '<span class="badge p">PARTNER</span>' : ''}</div><div class="t">${d.title}</div></div>`);
         c.onpointerenter = () => { if (sel === id) return; sel = id; this.h.previewHero(id); render(id); };
-        c.onclick = () => { this.h.sfx('ui'); if (id === this.save.partner) { this.h.pickPartner(this.save.lead); } this.h.pickLead(id); render(id); };
-        c.oncontextmenu = e => { e.preventDefault(); if (id === this.save.lead) this.h.pickLead(this.save.partner); this.h.pickPartner(id); render(id); };
+        c.onclick = () => { this.h.sfx('ui'); if (!open) { sel = id; this.h.previewHero(id); render(id); return; } if (id === this.save.partner) { this.h.pickPartner(this.save.lead); } this.h.pickLead(id); render(id); };
+        c.oncontextmenu = e => { e.preventDefault(); if (!open) return; if (id === this.save.lead) this.h.pickLead(this.save.partner); this.h.pickPartner(id); render(id); };
         c.tabIndex = 0; c.setAttribute('role', 'button'); c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); c.click(); } };
+        if (!open) { c.classList.add('locked'); c.insertAdjacentHTML('beforeend', `<div class="d" style="font-size:11px">🔒 ${need} more points</div>`); }
         grid.appendChild(c);
       }
       if (!shown) grid.appendChild($('<div class="empty">No heroes match that search</div>'));
@@ -54,6 +61,7 @@ export class UI {
       info.innerHTML = `<h2 style="font-size:clamp(20px,2.4vw,32px)">${d.name}</h2><div style="opacity:.8;margin-bottom:.8vh">${d.title}</div><p>${d.blurb}</p><div style="margin:.6vh 0 1vh">${stats}</div><p><b>Special:</b> ${d.special}</p><p><b>Trait:</b> ${d.passive}</p><p><b>As partner:</b> ${d.partnerPerk}</p><p style="opacity:.75;font-size:.9em">Played ${this.save.stats?.[focus]?.plays ?? 0} times · cleared ${this.save.stats?.[focus]?.clears ?? 0} levels</p><div class="row" style="margin-top:1vh" data-k="hb"></div><p style="opacity:.7;font-size:.85em">Tap or click a hero to make them lead. Use the buttons here to pick your partner. Tab (or SWAP) in a level switches heroes.</p>`;
       const hb = info.querySelector('[data-k="hb"]')!; const mk = (label: string, fn: () => void) => { const b = $<HTMLButtonElement>(`<button class="btn ghost" style="font-size:14px;padding:.4em 1em;min-width:0">${label}</button>`); b.onclick = () => { this.h.sfx('uiOk'); fn(); render(focus); }; hb.appendChild(b); };
       mk('Make lead', () => { if (focus === this.save.partner) this.h.pickPartner(this.save.lead); this.h.pickLead(focus); }); mk('Make partner', () => { if (focus === this.save.lead) this.h.pickLead(this.save.partner); this.h.pickPartner(focus); });
+      if (!heroUnlocked(focus, this.save.results)) { hb.querySelectorAll('button').forEach(b => { b.disabled = true; }); hb.insertAdjacentHTML('beforebegin', `<p style="color:var(--ios-yellow)">🔒 Locked: ${heroCost(HERO_IDS.indexOf(focus)) - unlockScore(this.save.results)} more points. Clearing a level gives 2, each golden ornament 1, and a full MERRY 1.</p>`); }
     };
     render(sel); left.append(search, grid);
     row.style.gap = '1.5vw'; left.style.flex = '1'; info.style.maxWidth = 'min(34vw,440px)'; info.style.maxHeight = '72vh'; info.style.overflowY = 'auto'; row.append(left, info); s.appendChild(row);
@@ -121,10 +129,10 @@ export class UI {
   }
   gameOver() { const s = $('<div class="screen center overlay"><div class="panel"><h2>Out of lives!</h2><p>The Coal Crew cackles. Try again?</p></div></div>'); const p = s.firstElementChild!; p.append(this.btn('↻ Try again', 'gold', this.h.restart), this.btn('⌂ Map', 'ghost', this.h.quit)); this.show(s); }
 
-  results(g: Game, idx: number, best: { newBest: boolean }, last: boolean) {
+  results(g: Game, idx: number, best: { newBest: boolean }, last: boolean, fresh: string[] = []) {
     const r = g.result(), l = LEVELS[idx], boss = l.mode === 'boss';
     const s = $(`<div class="screen center overlay"><div class="panel" style="min-width:min(92vw,520px)"><h2>${boss ? '👑 Boss defeated!' : 'Level complete!'}</h2><div style="opacity:.8;margin-bottom:1vh">${l.name}${best.newBest ? ' · <b style="color:var(--gold)">New best!</b>' : ''}</div>
-      <div class="stat"><span>Time</span><b>${fmt(r.time)}</b></div>${boss ? '' : `<div class="stat"><span>Golden ornaments</span><b>${r.ornaments} / ${r.ornamentTotal}</b></div><div class="stat"><span>M-E-R-R-Y letters</span><b>${r.letters} / 5</b></div><div class="stat"><span>Secret rooms</span><b>${r.secrets} / ${r.secretTotal}</b></div>`}
+      ${fresh.length ? `<div class="stat"><span>New hero${fresh.length > 1 ? 'es' : ''} unlocked!</span><b style="color:var(--ios-green)">${fresh.join(', ')}</b></div>` : ''}<div class="stat"><span>Time</span><b>${fmt(r.time)}</b></div>${boss ? '' : `<div class="stat"><span>Golden ornaments</span><b>${r.ornaments} / ${r.ornamentTotal}</b></div><div class="stat"><span>M-E-R-R-Y letters</span><b>${r.letters} / 5</b></div><div class="stat"><span>Secret rooms</span><b>${r.secrets} / ${r.secretTotal}</b></div>`}
       <div class="stat"><span>Enemies defeated</span><b>${r.kills}</b></div><div class="stat"><span>Lives lost</span><b>${r.deaths}</b></div><div class="stat"><span>Par time</span><b>${fmt(r.par)}</b></div>${r.bestCombo >= 2 ? `<div class="stat"><span>Best stomp combo</span><b>x${r.bestCombo}</b></div>` : ''}${r.rescues ? `<div class="stat"><span>Pit rescues used</span><b>${r.rescues}</b></div>` : ''}<div class="rank r${r.rank}">${r.rank}</div>${r.perfect ? '<div style="margin-top:1vh;font-size:22px">⭐ PERFECT! ⭐</div>' : ''}</div></div>`);
     const p = s.firstElementChild!; const row = $('<div style="margin-top:1.5vh"></div>'); if (!last) row.append(this.btn('Next level ▶', 'gold', this.h.nextLevel)); row.append(this.btn('↻ Replay', 'green', this.h.restart), this.btn('⌂ Map', 'ghost', this.h.quit)); p.appendChild(row);
     const conf = $('<div class="confetti"></div>'); for (let i = 0; i < 50; i++) { const c = document.createElement('i'); c.style.left = Math.random() * 100 + '%'; c.style.background = ['#ff3b5c', '#ffd23f', '#69db7c', '#4dabf7'][i % 4]; c.style.animationDuration = 2.5 + Math.random() * 3 + 's'; c.style.animationDelay = Math.random() * 2 + 's'; conf.appendChild(c); } s.appendChild(conf);

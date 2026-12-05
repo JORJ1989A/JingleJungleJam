@@ -1,3 +1,4 @@
+import { HERO_IDS } from '../sim/heroes';
 import type { HeroId } from '../sim/types';
 
 export type Action = 'left' | 'right' | 'up' | 'down' | 'jump' | 'roll' | 'special' | 'swap' | 'pause';
@@ -43,3 +44,9 @@ export function decodeSave(code: string, current: SaveData): SaveData | null {
     const base = defaultSave(); return { ...base, ...d, settings: { ...base.settings, ...d.settings, keys: current.settings.keys }, stats: d.stats ?? {} };
   } catch { return null; }
 }
+
+/** Hero unlocks: the first FREE_HEROES are open; the rest unlock with points (2 per cleared level, +1 per ornament, +1 for a full MERRY). */
+export const FREE_HEROES = 8;
+export const heroCost = (index: number) => (index < FREE_HEROES ? 0 : Math.ceil((index - FREE_HEROES + 1) * 2.2));
+export function unlockScore(results: Record<string, LevelResult>): number { let sc = 0; for (const r of Object.values(results)) sc += 2 + r.ornaments + (r.letters >= 5 ? 1 : 0); return sc; }
+export const heroUnlocked = (id: HeroId, results: Record<string, LevelResult>) => unlockScore(results) >= heroCost(HERO_IDS.indexOf(id));

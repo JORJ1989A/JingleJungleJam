@@ -83,3 +83,10 @@ Crumb (gingerbread runner, Sugar Sprint dash), Colonel Crack (nutcracker, Crack 
 - "Special is recharging" message when the special is pressed too early.
 - "How to play" card (device-aware controls) on first Play, on the title and in the pause menu.
 - Fixed key names in menus (was "↔L / A").
+
+## Attention fixes (five)
+1. Hero unlocks: the first 8 heroes are open, the rest unlock with points (2 per cleared level, +1 per ornament, +1 per full MERRY). Heroes screen is grouped by playstyle and shows locked heroes with points needed. Results screen announces new heroes.
+2. World mechanics: wind gusts (ice world), sticky honey (ginger), steam vents that lift you (workshop; also some mixed levels). Each has a first-time tip and unit tests.
+3. Collectibles matter: ornaments and MERRY now unlock heroes. Candy arcs are about 35% thinner and 65 candy gives a life (was 100).
+4. Less friction: Play/Continue starts the next level directly (Levels button opens the map), results appear sooner and can be skipped with jump/special.
+5. Enemy variety and boss teaching: enemies are tinted per world and walk faster in later worlds; boss tips explain each attack and that the boss can only be hurt when dizzy.

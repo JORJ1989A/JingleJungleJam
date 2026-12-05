@@ -19,6 +19,7 @@ function gnd(b: B, len: number, kind: PKind = 'ground', span = true): Platform {
 }
 function candy(b: B, x: number, y: number) { b.L.pickups.push({ id: id(b), kind: 'candy', x, y, letter: 0, taken: false }); b.L.candyCount++; }
 function arc(b: B, x0: number, x1: number, y: number, h: number, n: number) {
+  n = Math.max(3, Math.ceil(n * 0.65)); // fewer, more deliberate pickups (was a constant stream of candy)
   for (let i = 0; i < n; i++) { const u = n === 1 ? 0.5 : i / (n - 1); candy(b, x0 + (x1 - x0) * u, y + Math.sin(u * Math.PI) * h); }
 }
 function line(b: B, x0: number, y0: number, x1: number, y1: number, n: number) {

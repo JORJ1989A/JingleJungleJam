@@ -1,13 +1,13 @@
 import { GameRenderer, QUALITY_ORDER } from './render/renderer';
 import { Input } from './engine/input';
 import { AudioEngine } from './engine/audio';
-import { loadSave, writeSave, defaultSave, DEFAULT_KEYS, encodeSave, decodeSave } from './engine/save';
+import { heroUnlocked, heroCost, unlockScore, loadSave, writeSave, defaultSave, DEFAULT_KEYS, encodeSave, decodeSave } from './engine/save';
 import type { SaveData, Action } from './engine/save';
 import { UI } from './ui/ui';
 import { TouchControls, isTouchDevice } from './ui/touch';
 import { Game } from './sim/game';
 import { LEVELS, WORLDS } from './sim/levels';
-import { HEROES } from './sim/heroes';
+import { HEROES, HERO_IDS } from './sim/heroes';
 import { emptyInput } from './sim/types';
 import type { HeroId, InputState, ThemeId } from './sim/types';
 
@@ -29,7 +29,7 @@ class App {
       play: () => this.toMap(), heroes: () => this.toHeroes(), settings: () => this.toSettings(), title: () => this.toTitle(), map: () => this.toMap(),
       startLevel: i => this.startLevel(i), resume: () => this.resume(), restart: () => this.startLevel(this.levelIdx), quit: () => this.toMap(),
       nextLevel: () => this.startLevel(Math.min(LEVELS.length - 1, this.levelIdx + 1)),
-      pickLead: h => { this.save.lead = h; writeSave(this.save); this.renderer.setBackdropHero(h); }, pickPartner: h => { this.save.partner = h; writeSave(this.save); },
+      pickLead: h => { if (!heroUnlocked(h, this.save.results)) return; this.save.lead = h; writeSave(this.save); this.renderer.setBackdropHero(h); }, pickPartner: h => { if (!heroUnlocked(h, this.save.results)) return; this.save.partner = h; writeSave(this.save); },
       previewHero: h => this.renderer.setBackdropHero(h), hoverWorld: w => { if (w !== this.hoverWorld && this.state === 'map') { this.hoverWorld = w; this.renderer.showBackdrop(WORLDS[w].theme, this.save.lead); } },
       sfx: n => { this.audio.init(); this.audio.sfx(n); },
       persist: () => writeSave(this.save), setToggle: (k, v) => { this.save.settings[k] = v; writeSave(this.save); this.applySettings(); },
@@ -85,6 +85,7 @@ class App {
     this.ui.settings(back);
   }
   private startLevel(i: number) {
+    if (!heroUnlocked(this.save.lead, this.save.results)) this.save.lead = 'frosty'; if (!heroUnlocked(this.save.partner, this.save.results)) this.save.partner = this.save.lead === 'elf' ? 'frosty' : 'elf';
     this.audio.init(); this.levelIdx = i; const def = LEVELS[i]; const dif = this.save.settings.difficulty ?? 'normal'; const firstTimer = dif === 'normal' && Object.keys(this.save.results).length === 0 && def.world < 2, cleared = !!this.save.results[def.id];
     const assist = dif !== 'relaxed' && !cleared && (this.save.deathLog?.[def.id]?.length ?? 0) >= 6;
     this.game = new Game(def, this.save.lead, this.save.partner, (dif === 'relaxed' ? 9 : dif === 'hard' ? 3 : 5) + (firstTimer ? 2 : 0), { maxHp: (dif === 'relaxed' ? 5 : dif === 'hard' ? 2 : 3) + (firstTimer ? 1 : 0) + (assist ? 1 : 0), infinite: !!this.save.settings.practice });
@@ -92,7 +93,7 @@ class App {
     if (assist) this.game.toast('Assist: +1 heart on this level, since it has been tough.'); else if (firstTimer) this.game.toast('Welcome! You get an extra heart in the first two worlds.');
     const st = (this.save.stats ??= {}); for (const h of [this.save.lead]) (st[h] ??= { plays: 0, clears: 0 }).plays++;
     this.renderer.loadLevel(this.game.level, this.save.lead, this.save.partner); this.state = 'play'; this.acc = 0; this.last = performance.now(); this.pending = emptyInput(); this.endTimer = 0;
-    this.ui.clear(); this.ui.buildHud(); this.ui.cache = ''; this.ui.banner(`World ${def.world + 1} · ${WORLDS[def.world].name}`, def.name, def.mode === 'boss' ? 'Defeat the boss!' : def.mode === 'chase' ? 'Outrun it!' : 'Find 3 golden ornaments · spell MERRY');
+    this.ui.clear(); this.ui.buildHud(); this.ui.cache = ''; this.ui.banner(`World ${def.world + 1} · ${WORLDS[def.world].name}`, def.name, def.mode === 'boss' ? 'Dodge its attacks. Hit it when it is dizzy!' : def.mode === 'chase' ? 'Outrun it!' : 'Find 3 golden ornaments · spell MERRY');
     this.audio.setAmbient(def.theme); this.audio.setDuck(false); this.audio.sfx('start');
     this.audio.playTheme(def.music); this.baseIntensity = def.mode === 'boss' ? 1 : def.mode === 'normal' ? 0.35 + def.difficulty * 0.4 : 0.8; this.audio.setIntensity(this.baseIntensity);
   }
@@ -100,7 +101,7 @@ class App {
   private resume() { this.state = 'play'; this.ui.clear(); this.audio.setDuck(false); this.last = performance.now(); this.audio.setIntensity(this.game?.level.boss ? 1 : 0.5); }
 
   private finishLevel() {
-    const g = this.game!, r = g.result(), def = LEVELS[this.levelIdx]; const prev = this.save.results[def.id];
+    const g = this.game!, r = g.result(), def = LEVELS[this.levelIdx]; const prev = this.save.results[def.id]; const scoreBefore = unlockScore(this.save.results);
     const entry = { ornaments: r.ornaments, letters: r.letters, time: r.time, candy: r.candy, secrets: r.secrets, perfect: r.perfect, rank: r.rank };
     const practice = !!this.save.settings.practice; const hs = (this.save.stats ??= {}); (hs[this.save.lead] ??= { plays: 0, clears: 0 }).clears++;
     const better = !practice && (!prev || entry.ornaments + entry.letters > prev.ornaments + prev.letters || (entry.ornaments + entry.letters === prev.ornaments + prev.letters && entry.time < prev.time));
@@ -108,7 +109,7 @@ class App {
     this.save.unlocked = Math.max(this.save.unlocked, Math.min(LEVELS.length - 1, this.levelIdx + 1)); writeSave(this.save);
     const last = this.levelIdx === LEVELS.length - 1;
     if (last) { this.state = 'ending'; this.ui.hideHud(); this.ui.ending(); this.audio.setIntensity(0.3); return; }
-    this.state = 'results'; this.ui.hideHud(); this.ui.results(g, this.levelIdx, { newBest: better && !!prev }, last); this.audio.setIntensity(0.1);
+    this.state = 'results'; this.ui.hideHud(); const scoreAfter = unlockScore(this.save.results), fresh = HERO_IDS.filter(id => { const c = heroCost(HERO_IDS.indexOf(id)); return c > scoreBefore && c <= scoreAfter; }).map(id => HEROES[id].name); this.ui.results(g, this.levelIdx, { newBest: better && !!prev }, last, fresh); this.audio.setIntensity(0.1);
   }
 
   private mergeInput(i: InputState) {
@@ -139,7 +140,7 @@ class App {
       if (steps === 5) this.acc = 0;
       if (g.seenHints.size !== this.hintN) { this.hintN = g.seenHints.size; this.save.seenHints = [...g.seenHints]; writeSave(this.save); }
       this.ui.updateHud(g); this.ambientLoops(g, dt);
-      if (g.state === 'complete') { this.endTimer += dt; if (this.endTimer > 1.8) this.finishLevel(); }
+      if (g.state === 'complete') { this.endTimer += dt; if (this.endTimer > 1.1 || (this.endTimer > 0.4 && (this.pending.jumpPressed || this.pending.specialPressed))) this.finishLevel(); }
       else if (g.state === 'gameover') { this.endTimer += dt; if (this.endTimer > 1.2) { this.state = 'gameover'; this.ui.hideHud(); this.ui.gameOver(); } }
       this.renderer.render(g, dt);
     } else if ((this.state === 'pause' || this.state === 'settings') && this.game) { this.renderer.render(this.game, 0); }
