@@ -18,17 +18,17 @@ import type { Game, Proj } from '../sim/game';
 import type { Level, Platform, SimEvent, HeroId, ThemeId, EnemyKind } from '../sim/types';
 
 const GRADE = {
-  uniforms: { tDiffuse: { value: null as THREE.Texture | null }, vig: { value: 0.55 }, tint: { value: new THREE.Color(1, 1, 1) }, flash: { value: 0 }, time: { value: 0 } },
+  uniforms: { tDiffuse: { value: null as THREE.Texture | null }, vig: { value: 0.65 }, tint: { value: new THREE.Color(1, 1, 1) }, flash: { value: 0 }, time: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
   fragmentShader: `uniform sampler2D tDiffuse; uniform float vig; uniform vec3 tint; uniform float flash; uniform float time; varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
-    void main(){ vec2 c=vUv-0.5; float d=dot(c,c); vec2 off=c*d*0.012; vec3 col=vec3(texture2D(tDiffuse,vUv+off).r,texture2D(tDiffuse,vUv).g,texture2D(tDiffuse,vUv-off).b);
+    void main(){ vec2 c=vUv-0.5; float d=dot(c,c); vec2 off=c*d*0.004; vec3 col=vec3(texture2D(tDiffuse,vUv+off).r,texture2D(tDiffuse,vUv).g,texture2D(tDiffuse,vUv-off).b);
       float l=dot(col,vec3(0.299,0.587,0.114));
       col=min(col,vec3(1.6)); col=col/(1.0+col*0.2)*1.0; col=mix(col,col*col*(3.0-2.0*clamp(col,0.0,1.0)),0.25);
-      col=mix(col,col*vec3(0.92,0.97,1.08),smoothstep(0.5,0.0,l)*0.6);
-      col=mix(col,col*vec3(1.04,1.01,0.95),smoothstep(0.45,1.0,l)*0.5);
-      l=dot(col,vec3(0.299,0.587,0.114)); col=mix(vec3(l),col,1.12); col*=tint; col*=1.0-vig*smoothstep(0.1,0.6,d);
-      col+=(hash(vUv*vec2(1920.0,1080.0)+fract(time))-0.5)*0.018; col+=flash;
+      col=mix(col,col*vec3(1.03,0.97,0.9),smoothstep(0.5,0.0,l)*0.55);
+      col=mix(col,col*vec3(1.07,1.02,0.92),smoothstep(0.45,1.0,l)*0.6); col=col*1.04+vec3(0.04,0.03,0.022);
+      l=dot(col,vec3(0.299,0.587,0.114)); col=mix(vec3(l),col,0.98); col*=tint; col*=1.0-vig*smoothstep(0.1,0.6,d);
+      float fr=floor(time*12.0); col+=(hash(floor(vUv*vec2(900.0,506.0))+fr)-0.5)*0.032; float fib=hash(floor(vUv*vec2(240.0,135.0)))*0.5+hash(floor(vUv*vec2(60.0,34.0)))*0.5; col*=0.975+fib*0.05; col+=flash;
       gl_FragColor=vec4(col,1.0); }`,
 };
 
@@ -39,6 +39,7 @@ const THEME_TINT: Partial<Record<string, [number, number, number]>> = { forest: 
 export type Quality = 'potato' | 'low' | 'medium' | 'high' | 'ultra' | 'super';
 export const QUALITY_ORDER: Quality[] = ['potato', 'low', 'medium', 'high', 'ultra', 'super'];
 interface QCfg { pr: number; shadow: number; post: boolean; bloom: boolean; smaa: boolean; ambient: number; detail: number }
+const WARM = new THREE.Color(0xffd7a0), WARM_G = new THREE.Color(0x8a5a3a);
 const QCFG: Record<Quality, QCfg> = {
   potato: { pr: 0.6, shadow: 0, post: false, bloom: false, smaa: false, ambient: 0, detail: 0.25 },
   low: { pr: 1, shadow: 0, post: false, bloom: false, smaa: false, ambient: 200, detail: 0.5 },
@@ -64,7 +65,7 @@ export class GameRenderer {
   constructor(public canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.5, 400);
     this.scene.add(this.hemi, this.sun, this.lightTarget, this.levelGroup, this.decor, this.dyn, this.particles.mesh, this.sparkles.mesh, this.ambient.mesh, this.rings.group);
     this.sun.target = this.lightTarget; this.sun.castShadow = true;
@@ -106,8 +107,8 @@ export class GameRenderer {
   private setTheme(id: ThemeId) {
     this.themeId = id; const t = THEMES[id]; this.theme = t;
     this.scene.background = skyFor(t); this.scene.fog = new THREE.Fog(t.fog, t.fogNear, t.fogFar);
-    this.hemi.color.setHex(t.hemi[0]); this.hemi.groundColor.setHex(t.hemi[1]); this.hemi.intensity = t.hemi[2];
-    this.sun.color.setHex(t.sun[0]); this.sun.intensity = t.sun[1]; this.bloom.strength = t.bloom; this.renderer.toneMappingExposure = t.exposure;
+    this.hemi.color.setHex(t.hemi[0]).lerp(WARM, 0.22); this.hemi.groundColor.setHex(t.hemi[1]).lerp(WARM_G, 0.35); this.hemi.intensity = t.hemi[2];
+    this.sun.color.setHex(t.sun[0]).lerp(WARM, 0.4); this.sun.intensity = t.sun[1]; this.bloom.strength = t.bloom; this.renderer.toneMappingExposure = t.exposure;
     this.ambient.configure(t.particle.color, t.particle.size, t.particle.vy, t.particle.vx, t.particle.additive, Math.floor(QCFG[this.quality].ambient > 1 ? t.particle.count * QCFG[this.quality].ambient : QCFG[this.quality].ambient === 1 ? t.particle.count : QCFG[this.quality].ambient));
   }
   private clear(g: THREE.Object3D) {

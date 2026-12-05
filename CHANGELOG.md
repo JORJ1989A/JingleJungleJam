@@ -90,3 +90,9 @@ Crumb (gingerbread runner, Sugar Sprint dash), Colonel Crack (nutcracker, Crack 
 3. Collectibles matter: ornaments and MERRY now unlock heroes. Candy arcs are about 35% thinner and 65 candy gives a life (was 100).
 4. Less friction: Play/Continue starts the next level directly (Levels button opens the map), results appear sooner and can be skipped with jump/special.
 5. Enemy variety and boss teaching: enemies are tinted per world and walk faster in later worlds; boss tips explain each attack and that the boss can only be hurt when dizzy.
+
+## Cozy look
+- Warm sun and sky light, warm shadows instead of cold blue, lifted blacks, slightly calmer colour, softer PCF shadows.
+- Film/paper look: coarse grain that flickers at 12 fps (stop-motion feel), paper-fibre mottling, stronger vignette, far less colour fringing.
+- Felt/paper grain bump map on every material and a matte floor on roughness, so surfaces read less like smooth plastic.
+- Scenery (trees and props) gets a small deterministic lean and squash so nothing is perfectly regular.
