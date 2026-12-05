@@ -32,3 +32,61 @@ Some of these are very small details, and a few overlap with the shared face ite
 
 UI: every corner is square (global rule), iOS system font stack, system blue/green/red/yellow, translucent blurred materials, hairline borders, flat buttons, iOS-style switches and sliders.
 Grade: tone curve softened so snow no longer blows out.
+
+# Map detail and graphics modes
+- Six graphics modes: Potato, Low, Medium, High (3x map detail), Ultra (10x, the default), Supercomputer (20x). Each sets resolution scale, shadow size, post-processing, anti-aliasing, particles and map detail.
+- Map detail: scenery density now scales with the mode, plus a new detail layer (ground sheet, thousands of instanced pebbles, crystals, sprinkles and candles, twinkling fairy lights, layered mountain ridges). Sparse foreground framing is not multiplied so it can't block the camera.
+- World map screen: per-world icon, colour and cleared progress bar; panels fit their content so the scene shows through.
+- Auto-lower graphics now steps down one mode at a time. Existing saves move to Ultra once.
+- Not verified: frame rate on real hardware (headless Chrome uses a software renderer), so Ultra and Supercomputer may be heavy on weaker machines.
+
+# Mobile mode
+- On-screen controller (sliding D-pad, Jump, Roll, Special, Swap, Pause) shown automatically on phones and tablets; Settings has Touch controls: Auto / Always on / Off.
+- Multi-touch safe (move and jump together), light haptic tap where supported, no page scroll, bounce or zoom under the controls.
+- iPhone details: viewport-fit cover with notch safe areas, add-to-home-screen fullscreen meta tags, audio unlocks on first touch, "rotate your phone" screen in portrait.
+- Phone layout: world map scrolls sideways with snap, compact HUD and buttons on short screens, 44px+ tap targets, touch-friendly hints. First run on a touch device starts on Medium graphics.
+- Tested in an emulated iPhone 14 (landscape, touch events) in headless Chrome: move, jump, pause and rotate screen. Not tested on a physical iPhone, Safari audio, or real-device frame rate.
+
+# Ten new heroes (16 total)
+Crumb (gingerbread runner, Sugar Sprint dash), Colonel Crack (nutcracker, Crack Shot shockwave), Waddles (penguin, belly slide, flap glide), Bruno (polar bear, Paw Slam), Halo (angel, double jump, floaty, Halo Spin), Cinder (imp, double jump, Ember Dash), Private Tin (toy soldier, rapid Drum Roll throw), Flurry (snow fairy, glide, Snow Blink), Shelfie (elf on the shelf, double jump, hook), Yule (straw goat, Horn Charge).
+- Each has its own procedural model, stats, special and partner perk. Specials are now data driven (`kind`, `spT`, `spS`, `spCd`), and partner perks come from each hero's `perk`.
+- Hero select screen: four-column grid, info panel beside it with Make lead and Make partner buttons (works on touch).
+- 17 new tests cover all 16 heroes. Balance is untested by hand: stats and specials are my estimates.
+
+# Fine hero detail (about 100x)
+- Every hero now grows thousands of instanced surface details: fur and felt tufts, knit bumps, feathers, straw blades, sugar crystals, scales, snowflakes, brass studs and glitter, placed over the body and head (`src/render/heroFine.ts`). Faces are kept clear.
+- Counts scale with the graphics mode. Average per hero: Potato 105, Medium 423, High about 1,270, Ultra 4,225, Supercomputer 8,450, on top of about 42 hand-built parts. At Ultra that is about 100x the previous detail. Heroes rebuild automatically when you change the mode.
+- Measured in headless Chrome only. Frame cost on real hardware is unmeasured (the extra detail is instanced and only the lead and partner are drawn).
+
+## Toyland heroes (16 original look-alikes) + fixes
+- 16 new heroes (32 total), original designs with new names: lumi, fiddle, molar, nugget, daisy, pounce, jester, dotty, blizzo, choo, dusty, finch, dolly, sinker, tinsel, stag. New `leap` special.
+- Fix: rolling/snowball hero pivot now centred on the body so it no longer sinks into the platform.
+- Fix: white bands under pine tiers; snow only caps the top tier.
+
+## Show-inspired batch 2 (16 more original heroes, 48 total)
+- cogsby, twirl, cymbo, patch (toy-shelf), tubby, ripple, jugsy, croak, riffraff (river jug-band), chainsy, scrimp, quill, bowler (carol-style), goggles, puff, glim (suburban-holiday). All original designs with new names.
+- These share one body template with per-hero props and colours, so they are less hand-detailed than the first 32.
+
+## iOS UI pass 2 (100 changes)
+- 91 numbered CSS items (see "iOS pass 2" in src/style.css): safe-area insets, 44px tap targets, focus rings, press states, grouped inset lists, section headers, sheet/toast animations, select chevrons, reduced-motion and high-contrast support, small-screen and landscape fixes. Corners stay square (global radius 0).
+- 9 behaviour changes in src/ui/ui.ts: settings grouped under Graphics/Gameplay/Audio/Data/Controls, sticky nav bar with Done, destructive Erase styling, hero search with empty state, keyboard-activatable hero cards, dialog roles for overlays, auto-focus on menu actions, light tap haptic on buttons.
+
+## Hero detail x10 on High and above
+- Instanced fur/studs/sparkles per hero multiplied by 10 on High, Ultra and Super (~10k, ~35k, ~70k per hero). Medium and below unchanged so phones stay fast. Rebuild takes ~0.2 s at Ultra in headless Chrome; real GPU cost is not measured.
+
+## Release polish (tutorial, assist, goal, feedback, help)
+- Teaching tips: each shows once ever (saved), the first time you meet ice, crumbling floors, bounce pads, belts, thin platforms, moving platforms, cracked floors, hook anchors and checkpoints, plus the level-1 move tips.
+- Stuck help: after 3 deaths in the same spot a tip suggests roll, swap and a higher jump.
+- First-timer assist: +1 heart and +2 lives in worlds 1-2 until a level is cleared; +1 heart on any level after 6 deaths there.
+- Death log per level, shown as "Hardest levels for you" in Settings (data to tune difficulty from real play).
+- Goal pill in the HUD shows distance and direction to the exit.
+- "Special is recharging" message when the special is pressed too early.
+- "How to play" card (device-aware controls) on first Play, on the title and in the pause menu.
+- Fixed key names in menus (was "↔L / A").
+
+## Attention fixes (five)
+1. Hero unlocks: the first 8 heroes are open, the rest unlock with points (2 per cleared level, +1 per ornament, +1 per full MERRY). Heroes screen is grouped by playstyle and shows locked heroes with points needed. Results screen announces new heroes.
+2. World mechanics: wind gusts (ice world), sticky honey (ginger), steam vents that lift you (workshop; also some mixed levels). Each has a first-time tip and unit tests.
+3. Collectibles matter: ornaments and MERRY now unlock heroes. Candy arcs are about 35% thinner and 65 candy gives a life (was 100).
+4. Less friction: Play/Continue starts the next level directly (Levels button opens the map), results appear sooner and can be skipped with jump/special.
+5. Enemy variety and boss teaching: enemies are tinted per world and walk faster in later worlds; boss tips explain each attack and that the boss can only be hurt when dizzy.

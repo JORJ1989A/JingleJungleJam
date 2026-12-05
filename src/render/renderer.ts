@@ -8,7 +8,9 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mat, noiseTex, stripeTex, crackTex, glowTex, arrowTex } from './materials';
 import * as M from './models';
-import { THEMES, skyFor } from './themes';
+import { HERO_IDS } from '../sim/heroes';
+import { setHeroDetail, fine } from './heroFine';
+import { THEMES, skyFor, setDetail, addDetailLayer } from './themes';
 import type { ThemeCfg } from './themes';
 import { Particles, Ambient, Rings } from './fx';
 import { Rng } from '../sim/rng';
@@ -33,11 +35,22 @@ const GRADE = {
 const angleLerp = (a: number, b: number, t: number) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * t; };
 const D = 5; // platform z-depth
 
-export type Quality = 'high' | 'medium' | 'low';
+const THEME_TINT: Partial<Record<string, [number, number, number]>> = { forest: [1, 1, 1], ice: [0.96, 0.99, 1.06], ginger: [1.06, 1, 0.92], mall: [1.02, 0.98, 1.05], workshop: [1.04, 1, 0.94] };
+export type Quality = 'potato' | 'low' | 'medium' | 'high' | 'ultra' | 'super';
+export const QUALITY_ORDER: Quality[] = ['potato', 'low', 'medium', 'high', 'ultra', 'super'];
+interface QCfg { pr: number; shadow: number; post: boolean; bloom: boolean; smaa: boolean; ambient: number; detail: number }
+const QCFG: Record<Quality, QCfg> = {
+  potato: { pr: 0.6, shadow: 0, post: false, bloom: false, smaa: false, ambient: 0, detail: 0.25 },
+  low: { pr: 1, shadow: 0, post: false, bloom: false, smaa: false, ambient: 200, detail: 0.5 },
+  medium: { pr: 1.25, shadow: 1024, post: true, bloom: true, smaa: false, ambient: 1, detail: 1 },
+  high: { pr: 2, shadow: 2048, post: true, bloom: true, smaa: true, ambient: 1, detail: 3 },
+  ultra: { pr: 2, shadow: 4096, post: true, bloom: true, smaa: true, ambient: 1, detail: 10 },
+  super: { pr: 3, shadow: 4096, post: true, bloom: true, smaa: true, ambient: 1.5, detail: 20 },
+};
 
 export class GameRenderer {
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera: THREE.PerspectiveCamera; composer: EffectComposer; bloom: UnrealBloomPass; grade: ShaderPass; smaa: SMAAPass;
-  hemi = new THREE.HemisphereLight(); sun = new THREE.DirectionalLight(); quality: Quality = 'high';
+  hemi = new THREE.HemisphereLight(); sun = new THREE.DirectionalLight(); quality: Quality = 'ultra';
   levelGroup = new THREE.Group(); decor = new THREE.Group(); dyn = new THREE.Group();
   particles = new Particles(1400, false); sparkles = new Particles(900, true); ambient = new Ambient(900); rings = new Rings();
   rigs = new Map<HeroId, M.Rig>(); partnerKey: HeroId | null = null;
@@ -61,20 +74,30 @@ export class GameRenderer {
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.3, 0.8, 0.92); this.composer.addPass(this.bloom);
     this.grade = new ShaderPass(GRADE); this.composer.addPass(this.grade); this.composer.addPass(new OutputPass()); this.smaa = new SMAAPass(); this.composer.addPass(this.smaa);
-    for (const id of ['frosty', 'elf', 'reindeer', 'mallsanta', 'realsanta', 'fatman'] as HeroId[]) { const r = M.buildHero(id); M.initRigMats(r); r.root.visible = false; this.rigs.set(id, r); this.dyn.add(r.root); }
     this.setTheme('forest'); this.resize();
     window.addEventListener('resize', () => this.resize());
   }
 
+  /** Rebuild every hero rig so the fine surface detail matches the current graphics mode. */
+  rebuildHeroes() {
+    for (const r of this.rigs.values()) { this.dyn.remove(r.root); r.root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && (m as THREE.InstancedMesh).isInstancedMesh) (m as THREE.InstancedMesh).dispose(); }); }
+    this.rigs.clear(); // rigs are rebuilt on demand with the new detail level
+  }
+  resScale = 1;
+  /** Smooth dynamic resolution: the game nudges this between 0.6 and 1 to hold frame rate before dropping a whole graphics mode. */
+  setResScale(v: number) { v = Math.max(0.6, Math.min(1, v)); if (Math.abs(v - this.resScale) < 0.04) return; this.resScale = v; this.resize(); }
   setQuality(q: Quality) {
-    this.quality = q; this.renderer.shadowMap.enabled = q !== 'low'; this.sun.castShadow = q !== 'low';
-    this.sun.shadow.mapSize.set(q === 'high' ? 2048 : 1024, q === 'high' ? 2048 : 1024); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null;
-    this.bloom.enabled = q !== 'low'; this.smaa.enabled = q === 'high'; this.resize();
-    this.ambient.mesh.geometry.setDrawRange(0, q === 'low' ? 200 : this.theme.particle.count);
+    const c = QCFG[q], was = this.quality; this.quality = q; setDetail(c.detail);
+    if (fine.mult !== c.detail) { setHeroDetail(c.detail); if (this.rigs.size) this.rebuildHeroes(); }
+    this.renderer.shadowMap.enabled = c.shadow > 0; this.sun.castShadow = c.shadow > 0;
+    if (c.shadow) { this.sun.shadow.mapSize.set(c.shadow, c.shadow); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
+    this.bloom.enabled = c.bloom; this.smaa.enabled = c.smaa; this.resize();
+    this.ambient.mesh.geometry.setDrawRange(0, Math.floor(c.ambient > 1 ? this.theme.particle.count * c.ambient : c.ambient === 1 ? this.theme.particle.count : c.ambient));
+    if (was !== q && this.mode === 'backdrop') this.showBackdrop(this.themeId, this.backdropHero);
   }
   resize() {
     const w = this.canvas.clientWidth || window.innerWidth, h = this.canvas.clientHeight || window.innerHeight;
-    const pr = Math.min(window.devicePixelRatio || 1, this.quality === 'high' ? 2 : this.quality === 'medium' ? 1.25 : 1);
+    const pr = Math.min(window.devicePixelRatio || 1, QCFG[this.quality].pr) * this.resScale;
     this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(pr); this.composer.setSize(w, h);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     const s = Math.min(1, w / 1280); for (const p of [this.particles, this.sparkles]) p.mat.uniforms.scale.value = h * pr * 0.55 * (0.8 + 0.2 * s);
@@ -85,7 +108,7 @@ export class GameRenderer {
     this.scene.background = skyFor(t); this.scene.fog = new THREE.Fog(t.fog, t.fogNear, t.fogFar);
     this.hemi.color.setHex(t.hemi[0]); this.hemi.groundColor.setHex(t.hemi[1]); this.hemi.intensity = t.hemi[2];
     this.sun.color.setHex(t.sun[0]); this.sun.intensity = t.sun[1]; this.bloom.strength = t.bloom; this.renderer.toneMappingExposure = t.exposure;
-    this.ambient.configure(t.particle.color, t.particle.size, t.particle.vy, t.particle.vx, t.particle.additive, this.quality === 'low' ? 200 : t.particle.count);
+    this.ambient.configure(t.particle.color, t.particle.size, t.particle.vy, t.particle.vx, t.particle.additive, Math.floor(QCFG[this.quality].ambient > 1 ? t.particle.count * QCFG[this.quality].ambient : QCFG[this.quality].ambient === 1 ? t.particle.count : QCFG[this.quality].ambient));
   }
   private clear(g: THREE.Object3D) {
     for (const c of [...g.children]) { g.remove(c); c.traverse(o => { const m = o as THREE.Mesh; if (m.geometry && !(m.geometry as THREE.BufferGeometry & { userData: { keep?: boolean } }).userData?.keep) { /* shared geos are re-uploaded on demand */ m.geometry.dispose?.(); } }); }
@@ -102,7 +125,7 @@ export class GameRenderer {
   // ---------------------------------------------------------------- backdrop (menus)
   showBackdrop(theme: ThemeId, hero: HeroId) {
     this.resetEntities(); this.setTheme(theme); this.mode = 'backdrop'; this.heroFocus = false; this.cycle = false; this.cycleT = 0; this.backdropHero = hero; this.levelRef = null;
-    const rng = new Rng(77); this.theme.build(this.decor, 140, rng, this.animated);
+    const rng = new Rng(77); this.theme.build(this.decor, 140, rng, this.animated); addDetailLayer(this.decor, 140, rng, this.theme, this.animated);
     const ped = new THREE.Group(); const topC = this.theme.top;
     const base = new THREE.Mesh(new RoundedBoxGeometry(60, 1.2, 8, 3, 0.3), mat(this.theme.side, { rough: 0.9, map: noiseTex(this.theme.side, 20, 5) })); base.position.set(0, -0.6, 0); base.receiveShadow = true; ped.add(base);
     const cap = new THREE.Mesh(new RoundedBoxGeometry(60.4, 0.5, 8.4, 3, 0.2), mat(topC, { rough: 0.8 })); cap.position.set(0, 0.0, 0); cap.receiveShadow = true; ped.add(cap); ped.position.x = 5;
@@ -115,12 +138,30 @@ export class GameRenderer {
   loadLevel(level: Level, hero: HeroId, partner: HeroId) {
     this.resetEntities(); const def = level.def; this.setTheme(def.theme); this.mode = 'game'; this.levelRef = level; this.partnerKey = partner; void hero;
     const rng = new Rng(def.seed ^ 0x9e3779b9); const T = this.theme;
-    T.build(this.decor, level.width, rng, this.animated);
+    T.build(this.decor, level.width, rng, this.animated); addDetailLayer(this.decor, level.width, rng, T, this.animated);
     const abyss = new THREE.Mesh(new THREE.PlaneGeometry(level.width + 600, 400), mat(T.abyss, { rough: 1, emissive: T.abyss, ei: 0.2 })); abyss.rotation.x = -Math.PI / 2; abyss.position.set(level.width / 2, -15, -30); this.levelGroup.add(abyss); this.abyssMat = abyss.material as THREE.MeshStandardMaterial;
     for (const p of level.platforms) { const m = this.buildPlatform(p, T, rng); this.platMeshes.set(p.id, m); this.levelGroup.add(m); }
     for (const c of level.crates) { const m = M.buildCrate(); m.position.set(c.x, c.y, 0); this.crateMeshes.set(c.id, m); this.levelGroup.add(m); }
     for (const h of level.hazards) {
       const m = h.kind === 'spikes' ? M.buildSpikes(h.r - h.l) : M.buildFire(h.t - h.b); m.position.set((h.l + h.r) / 2, h.b, 0); this.hazMeshes.set(h.id, m); this.levelGroup.add(m);
+    }
+    for (const z of level.zones) {
+      const w = z.r - z.l, h = z.t - z.b, col = z.kind === 'wind' ? 0xbfe9ff : z.kind === 'honey' ? 0xe8a21a : 0xffffff;
+      const vol = new THREE.Mesh(new THREE.BoxGeometry(w, h, 3), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: z.kind === 'honey' ? 0.42 : 0.08, depthWrite: false, blending: z.kind === 'honey' ? THREE.NormalBlending : THREE.AdditiveBlending }));
+      vol.position.set((z.l + z.r) / 2, z.b + h / 2, 0.4); this.levelGroup.add(vol);
+      const bits: { m: THREE.Mesh; u: number; v: number; s: number }[] = [];
+      const n = z.kind === 'honey' ? 10 : 14, rr = new Rng(z.id * 77 + 5);
+      for (let i = 0; i < n; i++) {
+        const m = new THREE.Mesh(z.kind === 'wind' ? new THREE.BoxGeometry(1.6, 0.06, 0.06) : new THREE.SphereGeometry(z.kind === 'honey' ? 0.13 : 0.22, 8, 6), new THREE.MeshBasicMaterial({ color: z.kind === 'honey' ? 0xffd25a : 0xffffff, transparent: true, opacity: z.kind === 'honey' ? 0.8 : 0.55, depthWrite: false, blending: z.kind === 'honey' ? THREE.NormalBlending : THREE.AdditiveBlending }));
+        this.levelGroup.add(m); bits.push({ m, u: rr.range(0, 1), v: rr.range(0.05, 0.95), s: rr.range(0.6, 1.4) });
+      }
+      this.animated.push(t => {
+        for (const b of bits) {
+          if (z.kind === 'wind') { const u = (b.u + t * 0.35 * b.s * Math.sign(z.force)) % 1; b.m.position.set(z.l + (u < 0 ? u + 1 : u) * w, z.b + b.v * h, 0.6); b.m.scale.x = Math.sign(z.force) || 1; }
+          else if (z.kind === 'vent') { const v = (b.v + t * 0.5 * b.s) % 1; b.m.position.set((z.l + z.r) / 2 + Math.sin(t * 3 + b.u * 9) * w * 0.35, z.b + v * h, 0.6); b.m.scale.setScalar(0.6 + v * 1.2); (b.m.material as THREE.MeshBasicMaterial).opacity = 0.6 * (1 - v); }
+          else { b.m.position.set(z.l + b.u * w, z.b + 0.1 + Math.abs(Math.sin(t * 1.6 * b.s + b.u * 20)) * h * 0.8, 0.6); }
+        }
+      });
     }
     for (const c of level.checkpoints) { const m = M.buildCheckpoint(); m.position.set(c.x, c.y, -1.2); this.cpMeshes.set(c.id, m); this.levelGroup.add(m); }
     for (const c of level.cannons) { const m = M.buildCannon(); m.root.position.set(c.x, c.y, 0); this.cannonMeshes.set(c.id, m); this.levelGroup.add(m.root); }
@@ -193,9 +234,12 @@ export class GameRenderer {
 
   private ensureEnemy(id: number, kind: EnemyKind) {
     if (this.enemyMeshes.has(id)) return this.enemyMeshes.get(id)!;
-    const r = M.buildEnemy(kind); this.enemyMeshes.set(id, r); this.dyn.add(r.root); return r;
+    const r = M.buildEnemy(kind); const tint = ({ ice: 0x8fd0ff, ginger: 0xd8944f, mall: 0xff7acb, workshop: 0xa8a8c0 } as Record<string, number>)[this.mode === 'game' ? this.themeId : ''];
+    if (tint) r.root.traverse(o => { const mm = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (mm && mm.color && mm.emissiveIntensity < 0.5) mm.color.lerp(new THREE.Color(tint), 0.4); });
+    this.enemyMeshes.set(id, r); this.dyn.add(r.root); return r;
   }
-  private heroRig(id: HeroId) { return this.rigs.get(id)!; }
+  /** Heroes are built the first time they are needed, so start-up only pays for the lead and partner. */
+  private heroRig(id: HeroId) { let r = this.rigs.get(id); if (!r) { r = M.buildHero(id); M.initRigMats(r); r.root.visible = false; this.rigs.set(id, r); this.dyn.add(r.root); } return r; }
 
   // ---------------------------------------------------------------- events -> visuals
   handleEvents(events: SimEvent[], game: Game | null) {
@@ -253,15 +297,15 @@ export class GameRenderer {
     for (const f of this.animated) f(t);
     for (const bt of this.beltTex) { bt.offset.x -= (bt.userData.belt ?? 0) * dt * 0.12; }
     this.particles.update(dt); this.sparkles.update(dt); this.rings.update(dt); this.flash = Math.max(0, this.flash - dt * 2);
-    this.grade.uniforms.time.value = this.time % 10; this.grade.uniforms.flash.value = this.reduceFlash ? 0 : this.flash * 0.08; this.hurtT = Math.max(0, this.hurtT - dt); { const h = this.hurtT; (this.grade.uniforms.tint.value as THREE.Color).setRGB(1, 1 - h * 0.45, 1 - h * 0.5); }
+    this.grade.uniforms.time.value = this.time % 10; this.grade.uniforms.flash.value = this.reduceFlash ? 0 : this.flash * 0.08; this.hurtT = Math.max(0, this.hurtT - dt); { const h = this.hurtT; const wt = THEME_TINT[this.themeId] ?? [1, 1, 1]; (this.grade.uniforms.tint.value as THREE.Color).setRGB(wt[0], wt[1] * (1 - h * 0.45), wt[2] * (1 - h * 0.5)); }
     if (this.abyssMat) this.abyssMat.emissiveIntensity = 0.2 + Math.sin(t * 1.3) * 0.08;
     if (this.mode === 'game' && game) this.syncGame(game, dt);
     else if (this.mode === 'backdrop') this.syncBackdrop(dt);
-    if (this.quality === 'low') this.renderer.render(this.scene, this.camera); else this.composer.render(dt);
+    if (!QCFG[this.quality].post) this.renderer.render(this.scene, this.camera); else this.composer.render(dt);
   }
 
   private syncBackdrop(dt: number) {
-    if (this.cycle) { this.cycleT += dt; if (this.cycleT > 6) { this.cycleT = 0; const ids: HeroId[] = ['frosty', 'elf', 'reindeer', 'mallsanta', 'realsanta', 'fatman']; this.backdropHero = ids[(ids.indexOf(this.backdropHero) + 1) % ids.length]; } }
+    if (this.cycle) { this.cycleT += dt; if (this.cycleT > 6) { this.cycleT = 0; const ids: HeroId[] = HERO_IDS; this.backdropHero = ids[(ids.indexOf(this.backdropHero) + 1) % ids.length]; } }
     const rig = this.heroRig(this.backdropHero);
     for (const [id, r] of this.rigs) r.root.visible = id === this.backdropHero;
     const ang = this.time * 0.6; const slot = (this.time % 9);
@@ -341,7 +385,7 @@ export class GameRenderer {
       if (e.kind === 'gremlin') r.inner.scale.set(1 - Math.min(0.2, Math.abs(e.vy) * 0.012) + (e.onGround ? -0.05 : 0.05), 1 + Math.min(0.25, Math.abs(e.vy) * 0.02), 1);
     }
     // --- hero & partner
-    const lead = this.heroRig(p.hero);
+    const lead = this.heroRig(p.hero); if (p.partner !== p.hero) this.heroRig(p.partner);
     for (const [id, r] of this.rigs) r.root.visible = (id === p.hero && p.mode !== 'cannon') || (id === p.partner && id !== p.hero && p.mode === 'normal' && p.partner !== p.hero);
     lead.root.position.set(p.x, p.y, 0);
     this.turn = angleLerp(this.turn, p.facing > 0 ? -0.5 : Math.PI + 0.5, 1 - Math.pow(0.0001, dt)); lead.root.rotation.y = this.turn;

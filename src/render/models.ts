@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { mat, stripeTex, letterTex, sweaterTex, arrowTex, crackTex, glowTex } from './materials';
 import { detailHero } from './heroDetail';
+import { buildExtraHero } from './heroes2';
+import { addFineDetail } from './heroFine';
 import type { HeroId, EnemyKind, BossKind } from '../sim/types';
 
 type G = THREE.Group;
@@ -115,14 +117,15 @@ export function buildHero(id: HeroId): Rig {
       armL = limb(0.7, 0.16, sweater, 0, 1.45, 0.82, skin); armR = limb(0.7, 0.16, sweater, 0, 1.45, -0.82, skin);
       legL = limb(0.55, 0.2, jeans, 0, 0.55, 0.3, black); legR = limb(0.55, 0.2, jeans, 0, 0.55, -0.3, black); height = 2.6; break;
     }
+    default: { const x = buildExtraHero(id, body, head); armL = x.armL; armR = x.armR; legL = x.legL; legR = x.legR; height = x.height; ball = x.ball; break; }
   }
-  detailHero(id, { body, head, armL, armR, legL, legR });
+  detailHero(id, { body, head, armL, armR, legL, legR }); addFineDetail(id, body, head);
   body.add(legL, legR, armL, armR);
   if (ball) { ball.visible = false; root.add(ball); }
   // Normalise to approx 1.7-2.0 collision heights
-  const targets: Record<HeroId, number> = { frosty: 1.75, elf: 1.5, reindeer: 1.85, mallsanta: 1.75, realsanta: 1.95, fatman: 1.9 };
+  const targets: Record<HeroId, number> = { frosty: 1.75, elf: 1.5, reindeer: 1.85, mallsanta: 1.75, realsanta: 1.95, fatman: 1.9, crumb: 1.6, nutcracker: 1.9, waddles: 1.5, bruno: 1.95, halo: 1.6, cinder: 1.55, tintin: 1.8, flurry: 1.5, shelfie: 1.35, yule: 1.7, lumi: 1.8, fiddle: 1.9, molar: 1.55, nugget: 1.9, daisy: 1.9, pounce: 2.0, jester: 2.1, dotty: 2.1, blizzo: 2.1, choo: 1.7, dusty: 2.4, finch: 1.6, dolly: 1.7, sinker: 1.8, tinsel: 1.7, stag: 2.0, cogsby: 1.9, twirl: 1.6, cymbo: 1.6, patch: 1.7, tubby: 1.5, ripple: 1.6, jugsy: 1.8, croak: 1.5, riffraff: 1.6, chainsy: 1.9, scrimp: 1.7, quill: 1.7, bowler: 1.9, goggles: 1.5, puff: 1.5, glim: 1.9 };
   const s = targets[id] / height; root.scale.setScalar(s);
-  const center = height * 0.4; spin.position.y = center; body.position.y = -center;
+  const center = height * 0.4; spin.position.y = center; body.position.y = -center; root.userData.center = center;
   const mats = collectMats(root);
   return { root, spin, body, head, armL, armR, legL, legR, mats, height: targets[id], ball, extras };
 }
@@ -132,7 +135,7 @@ export function poseRig(r: Rig, p: PoseInput) {
   const { anim, t } = p; const run = Math.min(1, Math.abs(p.vx) / 6);
   r.spin.rotation.set(0, 0, 0); r.body.rotation.set(0, 0, 0); r.body.scale.set(1, 1, 1); r.head.rotation.set(0, 0, 0);
   r.armL.rotation.set(0, 0, 0); r.armR.rotation.set(0, 0, 0); r.legL.rotation.set(0, 0, 0); r.legR.rotation.set(0, 0, 0);
-  const center = r.spin.position.y; r.spin.position.y = center; r.body.visible = true; if (r.ball) r.ball.visible = false;
+  const center: number = r.root.userData.center; r.spin.position.y = center; r.body.position.y = -center; r.body.visible = true; if (r.ball) r.ball.visible = false;
   let sx = 1, sy = 1;
   switch (anim) {
     case 'run': {
@@ -146,10 +149,10 @@ export function poseRig(r: Rig, p: PoseInput) {
     case 'glide': r.body.position.y = -center; r.armL.rotation.z = 1.5; r.armR.rotation.z = -1.5; r.armL.rotation.x = 1.4; r.armR.rotation.x = -1.4; r.body.rotation.z = -0.35; r.legL.rotation.z = 0.5; r.legR.rotation.z = 0.5; break;
     case 'roll': case 'flight': case 'cannon': case 'dash': {
       r.body.position.y = -center; if (anim === 'dash') { r.body.rotation.z = -1.2; r.legL.rotation.z = -0.5; r.legR.rotation.z = -0.9; r.armL.rotation.z = 2.8; r.armR.rotation.z = 2.8; r.armL.rotation.x = 0.4; sy = 1; }
-      else { r.spin.rotation.z = -t * 18 * (anim === 'roll' ? 1 : 0.35); r.legL.rotation.z = 1.6; r.legR.rotation.z = 1.6; r.armL.rotation.z = 1.6; r.armR.rotation.z = 1.6; sx = sy = 0.78; r.spin.position.y = center * (anim === 'roll' ? 0.8 : 1); }
+      else { r.spin.rotation.z = -t * 18 * (anim === 'roll' ? 1 : 0.35); r.legL.rotation.z = 1.6; r.legR.rotation.z = 1.6; r.armL.rotation.z = 1.6; r.armR.rotation.z = 1.6; sx = sy = 0.78; if (anim === 'roll') { r.body.position.y = -center * 0.78; r.spin.position.y = center * 0.78; } }
       break;
     }
-    case 'snow': r.body.visible = false; if (r.ball) { r.ball.visible = true; r.ball.rotation.z = -t * 14; r.spin.rotation.z = 0; } else { r.spin.rotation.z = -t * 20; sx = sy = 0.8; r.body.visible = true; } break;
+    case 'snow': r.body.visible = false; if (r.ball) { r.ball.visible = true; r.ball.rotation.z = -t * 14; r.spin.rotation.z = 0; } else { r.spin.rotation.z = -t * 20; sx = sy = 0.8; r.body.visible = true; r.body.position.y = -center * 0.8; r.spin.position.y = center * 0.8; } break;
     case 'pound': r.body.position.y = -center; sx = 0.82; sy = 1.3; r.armL.rotation.z = 3.0; r.armR.rotation.z = 3.0; r.legL.rotation.z = 0.2; r.legR.rotation.z = -0.2; break;
     case 'spin': r.body.position.y = -center; r.body.rotation.y = -t * 26; r.armL.rotation.z = 1.6; r.armR.rotation.z = -1.6; break;
     case 'hook': r.body.position.y = -center; r.body.rotation.z = -0.5; r.armL.rotation.z = 3.0; r.armR.rotation.z = 2.8; break;

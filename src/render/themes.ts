@@ -17,16 +17,24 @@ const cyl = (rt: number, rb: number, h: number, m: THREE.Material, s = 10) => ne
 const cone = (r: number, h: number, m: THREE.Material, s = 10) => new THREE.Mesh(new THREE.ConeGeometry(r, h, s), m);
 const box = (w: number, h: number, d: number, m: THREE.Material) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
 const P = (o: THREE.Object3D, x: number, y: number, z: number) => { o.position.set(x, y, z); return o; };
-function scatter(g: THREE.Group, rng: Rng, x0: number, x1: number, step: number, fn: (x: number, i: number) => THREE.Object3D | null) {
-  let i = 0; for (let x = x0; x < x1; x += step * rng.range(0.7, 1.3), i++) { const o = fn(x, i); if (o) g.add(o); }
+export const detail = { mult: 1 };
+export function setDetail(n: number) { detail.mult = n; }
+function scatter(g: THREE.Group, rng: Rng, x0: number, x1: number, step0: number, fn: (x: number, i: number) => THREE.Object3D | null) {
+  const step = step0 >= 70 ? step0 : Math.max(0.35, step0 / detail.mult); // sparse foreground framing is never multiplied so it cannot block the camera
+   let i = 0; for (let x = x0; x < x1; x += step * rng.range(0.7, 1.3), i++) { const o = fn(x, i); if (o) g.add(o); }
 }
 const pastel = [0xff8fb3, 0xffd166, 0x8de1c0, 0x9ad0ff, 0xc3a6ff, 0xff9f7a];
 const stripe = (a: number, b: number, rep = 2) => mat(0xffffff, { map: stripeTex(a, b, rep), rough: 0.35 });
 const snowM = mat(0xf4fbff, { rough: 0.9 });
+const pineSnow = new THREE.MeshStandardMaterial({ color: 0xf4fbff, roughness: 0.9, flatShading: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 
 function pine(rng: Rng, scale: number, col = 0x1f7a4d) {
   const g = new THREE.Group(), m = mat(col, { rough: 0.9, flat: true });
-  for (let i = 0; i < 4; i++) { const c = cone(1.6 - i * 0.28, 1.9, m, 7); c.position.y = 1.6 + i * 1.15; g.add(c); const s = cone(0.95 - i * 0.2, 0.7, snowM, 7); s.position.y = 2.15 + i * 1.15; s.scale.set(1.18, 1, 1.18); g.add(s); }
+  for (let i = 0; i < 4; i++) {
+    const R = 1.6 - i * 0.28, H = 1.9, y0 = 1.6 + i * 1.15; const c = cone(R, H, m, 7); c.position.y = y0; g.add(c);
+    // snow stays on the very top only: a cap on every tier showed as a white band under the tier above
+    if (i === 3) { const cap = H * 0.3; const s = cone(R * 0.3 * 1.05, cap, pineSnow, 7); s.position.y = y0 + H / 2 - cap / 2 + 0.02; g.add(s); } // only the top tier shows a snow tip; lower tiers keep clean green edges
+  }
   g.add(P(cyl(0.25, 0.3, 1.4, mat(0x5a3a1d), 6), 0, 0.7, 0)); g.scale.setScalar(scale * rng.range(0.85, 1.15)); return g;
 }
 function candyCane(h: number, a = 0xe8283c) {
@@ -172,3 +180,44 @@ export const THEMES: Record<ThemeId, ThemeCfg> = {
 };
 
 export function skyFor(t: ThemeCfg) { return skyTex(t.sky[0], t.sky[1], t.sky[2]); }
+
+/** Extra map detail: a ground sheet behind the play lane plus thousands of instanced pebbles, crystals, flowers and fairy lights. Scales with detail.mult. */
+export function addDetailLayer(g: THREE.Group, w: number, rng: Rng, t: ThemeCfg, anim: ((t: number) => void)[]) {
+  const m = detail.mult; if (m < 0.5) return;
+  const len = w + 120;
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(len, 70), mat(t.top, { rough: 0.95, map: noiseTex(t.top, 40, 11) }));
+  ground.rotation.x = -Math.PI / 2; ground.position.set(w / 2, -0.6, -39); ground.receiveShadow = true; g.add(ground);
+  const accent = [t.topAccent, t.side, 0xff5a7a, 0xffd166, 0x8de1c0, 0x9ad0ff, 0xffffff];
+  const kinds: { geo: THREE.BufferGeometry; n: number; size: [number, number]; lift: number }[] = [
+    { geo: new THREE.IcosahedronGeometry(0.5, 0), n: 14, size: [0.12, 0.45], lift: 0.1 },   // pebbles / snow clumps
+    { geo: new THREE.ConeGeometry(0.4, 1.6, 5), n: 6, size: [0.3, 0.9], lift: 0.7 },          // crystals / spikes
+    { geo: new THREE.SphereGeometry(0.5, 8, 6), n: 8, size: [0.1, 0.3], lift: 0.3 },          // sprinkles / berries
+    { geo: new THREE.CylinderGeometry(0.04, 0.06, 1, 5), n: 5, size: [0.4, 1.3], lift: 0.5 }, // stalks / candles
+  ];
+  for (const k of kinds) {
+    const count = Math.floor((w + 80) * k.n * Math.min(m, 20) / 10);
+    const mesh = new THREE.InstancedMesh(k.geo, mat(0xffffff, { rough: 0.7, flat: true }), count); mesh.castShadow = false; mesh.receiveShadow = true;
+    const d = new THREE.Object3D(), c = new THREE.Color();
+    for (let i = 0; i < count; i++) {
+      const sz = rng.range(k.size[0], k.size[1]);
+      d.position.set(rng.range(-40, w + 40), -0.6 + k.lift * sz, rng.range(-3.4, -48)); d.rotation.set(rng.range(-0.2, 0.2), rng.range(0, 6.28), rng.range(-0.2, 0.2)); d.scale.set(sz, sz * rng.range(0.8, 1.6), sz); d.updateMatrix();
+      mesh.setMatrixAt(i, d.matrix); mesh.setColorAt(i, c.setHex(accent[Math.floor(rng.range(0, accent.length))]).offsetHSL(0, 0, rng.range(-0.06, 0.06)));
+    }
+    mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; g.add(mesh);
+  }
+  // fairy lights: glowing sprites strung in drooping arcs across the mid-ground
+  const lights = Math.floor(Math.min(m, 20) * 14);
+  const lm = new THREE.SpriteMaterial({ map: glowTex('#ffe9a0'), transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const sprites: { s: THREE.Sprite; y: number; ph: number }[] = [];
+  for (let i = 0; i < lights; i++) {
+    const sp = new THREE.Sprite(lm.clone()); (sp.material as THREE.SpriteMaterial).color.setHex(accent[i % accent.length]); const x = rng.range(-20, w + 30);
+    const y = 3 + Math.sin(x * 0.35) * 0.8 + rng.range(0, 5); sp.position.set(x, y, rng.range(-12, -4)); sp.scale.setScalar(rng.range(0.4, 0.9)); g.add(sp); sprites.push({ s: sp, y, ph: rng.range(0, 6.28) });
+  }
+  if (sprites.length) anim.push(tm => { for (const o of sprites) { o.s.position.y = o.y + Math.sin(tm * 1.3 + o.ph) * 0.25; (o.s.material as THREE.SpriteMaterial).opacity = 0.55 + Math.sin(tm * 2.1 + o.ph) * 0.3; } });
+  // layered distant mountain ridges for depth (high detail and above)
+  if (m >= 3) for (let r = 0; r < Math.min(6, Math.floor(m / 2)); r++) {
+    const col = new THREE.Color(t.fog).lerp(new THREE.Color(t.side), 0.15 + r * 0.05);
+    const rid = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 4), new THREE.MeshBasicMaterial({ color: col, fog: true }));
+    for (let x = -80; x < w + 100; x += rng.range(14, 26)) { const c = rid.clone(); const hgt = rng.range(18, 40); c.scale.set(rng.range(18, 32), hgt, 8); c.position.set(x, hgt / 2 - 14, -120 - r * 22); c.rotation.y = Math.PI / 4; g.add(c); }
+  }
+}

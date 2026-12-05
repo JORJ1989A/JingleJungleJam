@@ -25,15 +25,18 @@ export type GameState = 'playing' | 'complete' | 'gameover';
 
 const approach = (v: number, t: number, d: number) => (v < t ? Math.min(t, v + d) : Math.max(t, v - d));
 
+const WORLD_SPEED = [1, 1.25, 1.1, 1.3, 1.4];
 export class Game {
   level: Level; p: Player; boss: Boss | null = null; projectiles: Proj[] = []; events: SimEvent[] = [];
   time = 0; levelTime = 0; candy = 0; lives: number; ornaments = new Set<number>(); letters: boolean[] = [false, false, false, false, false];
   secrets = 0; deaths = 0; state: GameState = 'playing'; exitOpen = true; shake = 0; mods: Mods;
   checkpoint: { x: number; y: number }; input: InputState = emptyInput(); chaseDelay = 2.5; toastMsg = ''; toastT = 0;
   enemiesDefeated = 0; kills = 0; nextPid = 1; introT = 1.4; bounced = 0;
-  hitstop = 0; slowT = 0; toastQ: string[] = []; hintsShown = new Set<number>(); rescues = 0; bestCombo = 0;
+  hitstop = 0; slowT = 0; seenHints = new Set<string>(); deathSpots: number[] = []; stuckShown = new Set<number>(); blockedT = 0; toastQ: string[] = []; rescues = 0; bestCombo = 0;
 
-  constructor(def: LevelDef | Level, lead: HeroId, partner: HeroId, lives = 5) {
+  infinite = false;
+  constructor(def: LevelDef | Level, lead: HeroId, partner: HeroId, lives = 5, opts: { maxHp?: number; infinite?: boolean } = {}) {
+    this.infinite = !!opts.infinite;
     this.level = 'platforms' in def ? def : buildLevel(def);
     this.lives = lives;
     const h = HEROES[lead];
@@ -41,7 +44,7 @@ export class Game {
     this.checkpoint = { ...this.level.spawn };
     this.p = {
       x: this.level.spawn.x, y: this.level.spawn.y, w: h.w * 0.75, h: h.h * 0.95, vx: 0, vy: 0, onGround: false, standing: null,
-      hero: lead, partner, facing: 1, hp: 3, maxHp: 3, invuln: 0, stun: 0, coyote: 0, jumpBuf: 0, jumpsUsed: 0, jumping: false,
+      hero: lead, partner, facing: 1, hp: opts.maxHp ?? 3, maxHp: opts.maxHp ?? 3, invuln: 0, stun: 0, coyote: 0, jumpBuf: 0, jumpsUsed: 0, jumping: false,
       rollT: 0, rollCd: 0, airRolled: false, pounding: false, specialCd: 0, snowT: 0, dashT: 0, dashSp: 0, spinT: 0, swapCd: 0,
       mode: 'normal', deadT: 0, cannon: null, cannonT: 0, flightT: 0, hookTarget: null, hookT: 0, anim: 'idle', landSquash: 0, trail: [],
       dropT: 0, boostT: 0, combo: 0, lastSafe: null, safeT: 0,
@@ -126,12 +129,12 @@ export class Game {
   }
   killPlayer(why: string) {
     const p = this.p; if (p.mode === 'dead') return;
-    p.mode = 'dead'; p.deadT = 1.3; p.vy = 14; p.vx = 0; p.pounding = false; this.deaths++;
+    p.mode = 'dead'; p.deadT = 1.3; p.vy = 14; p.vx = 0; p.pounding = false; this.deaths++; this.deathSpots.push(p.x);
     this.emit('die', p.x, p.y + 1, 0, why);
   }
   private respawn() {
     const p = this.p;
-    this.lives--;
+    if (!this.infinite) this.lives--;
     if (this.lives < 0) { this.state = 'gameover'; this.emit('gameover', p.x, p.y, 0); return; }
     p.mode = 'normal'; p.hp = p.maxHp; p.x = this.checkpoint.x; p.y = this.checkpoint.y; p.vx = p.vy = 0;
     p.invuln = 2.5; p.rollT = p.snowT = p.dashT = p.spinT = 0; p.pounding = false; p.onGround = false; p.standing = null;
@@ -142,24 +145,26 @@ export class Game {
   private special() {
     const p = this.p, h = HEROES[p.hero], inp = this.input;
     p.specialCd = 1.0;
-    switch (p.hero) {
-      case 'frosty': p.snowT = 1.3; p.vx = p.facing * 16; p.specialCd = 2.2; this.emit('special', p.x, p.y, 0); break;
-      case 'elf': {
+    switch (h.kind) {
+      case 'roll': p.snowT = h.spT; p.vx = p.facing * h.spS; p.specialCd = h.spCd; this.emit('special', p.x, p.y, 0); break;
+      case 'hook': {
         let tgt: Anchor | null = null, best = 99;
         for (const a of this.level.anchors) { const dx = (a.x - p.x) * p.facing; if (dx > -1.5 && dx < 8 && Math.abs(a.y - (p.y + 1)) < 7 && Math.abs(a.x - p.x) < best) { best = Math.abs(a.x - p.x); tgt = a; } }
         if (tgt) { p.mode = 'hook'; p.hookTarget = tgt; p.hookT = 0; p.specialCd = 0.6; this.emit('hook', tgt.x, tgt.y, 0); }
-        else { p.dashT = 0.28; p.dashSp = 17; p.vy = 0; p.specialCd = 0.9; this.emit('special', p.x, p.y, 0); }
+        else { p.dashT = h.spT; p.dashSp = h.spS; p.vy = 0; p.specialCd = h.spCd; this.emit('special', p.x, p.y, 0); }
         break;
       }
-      case 'reindeer': p.dashT = 0.5; p.dashSp = 19; p.vy = Math.max(p.vy, 0); p.specialCd = 1.1; this.emit('special', p.x, p.y, 0); break;
-      case 'mallsanta':
-        this.projectiles.push({ id: this.nextPid++, kind: 'gift', x: p.x + p.facing * 0.7, y: p.y + 1.1, vx: p.facing * 14 + p.vx * 0.3, vy: 7, r: 0.4, life: 2.2, friendly: true, warn: 0 });
-        p.specialCd = 0.5; this.emit('throw', p.x, p.y + 1, 0); break;
-      case 'realsanta': p.spinT = 0.5; p.vy = Math.max(p.vy, 3.5); p.specialCd = 1.0; this.emit('spin', p.x, p.y + 1, 0); break;
-      case 'fatman':
+      case 'dash': p.dashT = h.spT; p.dashSp = h.spS; p.vy = Math.max(p.vy, 0); p.specialCd = h.spCd; this.emit('special', p.x, p.y, 0); break;
+      case 'throw':
+        this.projectiles.push({ id: this.nextPid++, kind: 'gift', x: p.x + p.facing * 0.7, y: p.y + 1.1, vx: p.facing * h.spS + p.vx * 0.3, vy: 7, r: 0.4, life: 2.2, friendly: true, warn: 0 });
+        p.specialCd = h.spCd; this.emit('throw', p.x, p.y + 1, 0); break;
+      case 'spin': p.spinT = h.spT; p.vy = Math.max(p.vy, 3.5); p.specialCd = h.spCd; this.emit('spin', p.x, p.y + 1, 0); break;
+      case 'quake':
         if (!p.onGround) { p.pounding = true; p.vy = -38; p.vx *= 0.2; }
-        else { this.radial(p.x, p.y + 0.4, 4.6, true); this.shake = Math.max(this.shake, 0.9); this.emit('quake', p.x, p.y, 0); this.breakBrittleNear(p.x, p.y, 4.6); p.specialCd = 1.3; }
+        else { this.radial(p.x, p.y + 0.4, h.spS, true); this.shake = Math.max(this.shake, 0.9); this.emit('quake', p.x, p.y, 0); this.breakBrittleNear(p.x, p.y, h.spS); p.specialCd = h.spCd; }
         break;
+      case 'leap': p.vy = h.spS; p.onGround = false; p.standing = null; p.jumping = true; p.specialCd = h.spCd; this.emit('special', p.x, p.y, 0); break;
+      case 'blast': this.radial(p.x + p.facing * 1.2, p.y + 0.9, h.spS, true); this.shake = Math.max(this.shake, 0.5); this.emit('quake', p.x + p.facing * 1.2, p.y, 0); this.breakBrittleNear(p.x, p.y, h.spS); p.specialCd = h.spCd; break;
     }
     void h; void inp;
   }
@@ -234,6 +239,8 @@ export class Game {
       else p.vx = approach(p.vx, 0, p.onGround ? (ice ? 2.4 : 75) : 7 * dt * 60 * dt);
     }
 
+    this.zoneEffects(dt, maxSp);
+
     // Jump
     if (p.onGround) { p.coyote = 0.12; p.jumpsUsed = 0; p.airRolled = false; } else p.coyote -= dt;
     if (inp.jumpPressed) p.jumpBuf = 0.16; else p.jumpBuf -= dt;
@@ -254,6 +261,7 @@ export class Game {
       p.rollT = h.rollTime * mods.roll; p.rollCd = p.rollT + 0.2; if (!p.onGround) p.airRolled = true; this.emit('roll', p.x, p.y, 0);
     }
     if (inp.specialPressed && p.specialCd <= 0 && p.mode === 'normal' && !p.pounding && p.stun <= 0) this.special();
+    else if (inp.specialPressed && p.specialCd > 0 && p.mode === 'normal' && this.blockedT <= 0) { this.blockedT = 1.5; this.toast('Special is recharging…'); }
     if (inp.downPressed && !p.onGround && !p.pounding && p.mode === 'normal' && p.snowT <= 0) { p.pounding = true; p.vy = -36; p.vx *= 0.2; p.rollT = 0; this.emit('poundStart', p.x, p.y, 0); }
 
     // Gravity
@@ -331,7 +339,7 @@ export class Game {
     this.emit('kill', e.x, e.y + e.h / 2, e.kind === 'nut' ? 1 : 0);
     this.addCandy(2);
   }
-  addCandy(n: number) { this.candy += n; while (this.candy >= 100) { this.candy -= 100; this.lives++; this.emit('life', this.p.x, this.p.y + 2, 0); this.toast('100 candy! Extra life!'); } }
+  addCandy(n: number) { this.candy += n; while (this.candy >= 65) { this.candy -= 65; this.lives++; this.emit('life', this.p.x, this.p.y + 2, 0); this.toast('65 candy! Extra life!'); } }
   breakCrate(c: { broken: boolean; x: number; y: number; contents: string; w: number; h: number }) {
     if (c.broken) return; c.broken = true; this.emit('crate', c.x, c.y + 0.5, 0);
     if (c.contents === 'candy') { this.addCandy(5); this.emit('candy', c.x, c.y + 1, 5); }
@@ -358,7 +366,7 @@ export class Game {
           if (e.hopT <= 0 && Math.abs(p.x - e.x) < 5.5 && p.y < e.y - 0.6 && p.y > e.y - 6 && p.mode === 'normal') { e.swoop = 1.0; e.sx = e.x; e.sy = e.y; e.tx = p.x; e.ty = p.y + 0.6; this.emit('swoop', e.x, e.y, 0); }
         }
       } else {
-        const speed = e.kind === 'nut' ? 1.6 : e.kind === 'hog' ? 1.9 : 2.3;
+        const speed = (e.kind === 'nut' ? 1.6 : e.kind === 'hog' ? 1.9 : 2.3) * (WORLD_SPEED[lv.def.world] ?? 1);
         if (e.kind === 'gremlin') {
           e.hopT -= dt;
           if (e.onGround) { e.vx = 0; if (e.hopT <= 0) { e.hopT = 1.2; e.dir = Math.abs(p.x - e.x) < 14 ? (p.x > e.x ? 1 : -1) : e.dir; if (!groundBelow(lv.platforms, e.x + e.dir * 3.4, e.y, 5)) e.dir *= -1; e.vy = 11.5; e.vx = e.dir * 3.6; } }
@@ -480,9 +488,46 @@ export class Game {
     { x: 190, msg: 'Press C for your hero special' }, { x: 240, msg: 'Pound cracked floors to find secret rooms' },
   ];
   get chaseGap() { return this.level.chase ? this.p.x - this.level.chase.x : 99; }
+  /** World mechanics: wind pushes sideways, honey slows ground running, steam vents lift. */
+  private zoneEffects(dt: number, maxSp: number) {
+    const p = this.p; if (p.mode !== 'normal' && p.mode !== 'flight') return;
+    for (const z of this.level.zones) {
+      if (p.x < z.l || p.x > z.r || p.y > z.t || p.y < z.b - 1.5) continue;
+      if (z.kind === 'wind') { if (p.rollT <= 0 && p.dashT <= 0) { p.x += z.force * 0.3 * dt; if (!p.onGround) p.vx += z.force * dt; } }
+      else if (z.kind === 'honey') { if (p.onGround && p.rollT <= 0) p.vx = Math.max(-maxSp * z.force, Math.min(maxSp * z.force, p.vx)); }
+      else { p.vy = Math.min(p.vy + z.force * dt, 10); p.onGround = false; p.standing = null; p.jumping = false; }
+    }
+  }
+  private tip(key: string, msg: string) { if (this.seenHints.has(key)) return; this.seenHints.add(key); this.toast(msg); }
+  /** Teaching tips: each shows once ever (persisted by the app), the first time the player meets the thing. */
+  private tipUpdate(dt: number) {
+    const p = this.p, lv = this.level; this.blockedT = Math.max(0, this.blockedT - dt);
+    if (p.mode !== 'normal' || this.state !== 'playing') return;
+    if (lv.def.id === 'w1l1') Game.HINTS.forEach((h, i) => { if (p.x > h.x) this.tip('t' + i, h.msg); });
+    const KINDS: Partial<Record<string, string>> = {
+      ice: 'Ice is slippery: start slowing down early.', crumble: 'Crumbling floor! Keep moving and do not wait.', bounce: 'Bouncy pad! Hold Space as you land to bounce higher.',
+      belt: 'Conveyor belt: it carries you along. Run against it to hold your place.', oneway: 'Thin platforms: press down and jump to drop through.',
+      moving: 'Moving platform: wait for it, then hop on.', brittle: 'Cracked floor: ground-pound it to find a secret room.',
+    };
+    const ahead = p.x + 9;
+    for (const pl of lv.platforms) if (pl.r > p.x - 2 && pl.l < ahead) { const m = KINDS[pl.kind]; if (m) this.tip('k:' + pl.kind, m); }
+    for (const z of lv.zones) if (z.r > p.x - 2 && z.l < ahead) this.tip('k:' + z.kind, z.kind === 'wind' ? 'Gusty wind! It pushes you along or against you. Lean into it.' : z.kind === 'honey' ? 'Sticky honey slows you down. Jump over the pools.' : 'Steam vent! Stand in it to float up to the high candy.');
+    if (this.boss) {
+      const b = this.boss;
+      if (b.state === 'telegraph') this.tip('b:tele', 'The boss is winding up. Get ready to dodge!');
+      if (b.state === 'attack') this.tip('b:' + b.attack, ({ charge: 'It charges! Jump over it or stand on high ground.', slam: 'It is jumping onto you. Keep moving, then run in when it lands.', shoot: 'It is firing. Stay moving and jump the shots.', rain: 'Look up! Things are falling. Find the gaps.', summon: 'It called helpers. Stomp them or avoid them.' } as Record<string, string>)[b.attack] ?? 'Dodge its attack!');
+      if (b.state === 'stunned') this.tip('b:stun', 'It is dizzy! Stomp it or roll into it now. That is the only time it can be hurt.');
+    }
+    if (lv.anchors.some(a => a.x > p.x - 2 && a.x < ahead)) this.tip('k:hook', 'Hook anchors: heroes with a hook special (C) can swing from them.');
+    if (lv.checkpoints.some(c => c.x > p.x - 2 && c.x < ahead)) this.tip('k:check', 'Checkpoints refill your hearts and are where you restart.');
+    if (this.deathSpots.length >= 3) {
+      const last = this.deathSpots[this.deathSpots.length - 1], zone = Math.round(last / 10), near = this.deathSpots.filter(x => Math.abs(x - last) < 8).length;
+      if (near >= 3 && !this.stuckShown.has(zone)) { this.stuckShown.add(zone); this.toast('Stuck? Try Shift to roll, Tab to swap heroes, or hold Space for a higher jump.'); }
+    }
+  }
   private updateMisc(dt: number) {
     const p = this.p, lv = this.level;
-    if (lv.def.id === 'w1l1') Game.HINTS.forEach((h, i) => { if (!this.hintsShown.has(i) && p.x > h.x && p.mode === 'normal') { this.hintsShown.add(i); this.toast(h.msg); } });
+    this.tipUpdate(dt);
     if (lv.chase && p.mode !== 'dead') {
       if (this.chaseDelay > 0) this.chaseDelay -= dt; else lv.chase.x += lv.chase.speed * dt;
       if (p.x - 0.4 < lv.chase.x) this.killPlayer('chase');

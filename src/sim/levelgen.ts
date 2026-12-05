@@ -19,6 +19,7 @@ function gnd(b: B, len: number, kind: PKind = 'ground', span = true): Platform {
 }
 function candy(b: B, x: number, y: number) { b.L.pickups.push({ id: id(b), kind: 'candy', x, y, letter: 0, taken: false }); b.L.candyCount++; }
 function arc(b: B, x0: number, x1: number, y: number, h: number, n: number) {
+  n = Math.max(3, Math.ceil(n * 0.65)); // fewer, more deliberate pickups (was a constant stream of candy)
   for (let i = 0; i < n; i++) { const u = n === 1 ? 0.5 : i / (n - 1); candy(b, x0 + (x1 - x0) * u, y + Math.sin(u * Math.PI) * h); }
 }
 function line(b: B, x0: number, y0: number, x1: number, y1: number, n: number) {
@@ -47,6 +48,22 @@ const SEG: Record<string, Seg> = {
     const len = b.rng.int(10, 15), x0 = b.x; gnd(b, len);
     arc(b, x0 + 2, x0 + len - 2, b.y + 0.9, 1.4, 6);
     if (b.d > 0.45 && b.rng.chance(0.45) && hasEnemyRoom(b)) enemy(b, 'coal', x0 + len * 0.6, b.y);
+  },
+  wind(b) { // ice world: a steady gust pushes you along or against you
+    const x0 = b.x, len = 18; gnd(b, len); const dir = b.rng.chance(0.5) ? 1 : -1;
+    b.L.zones.push({ id: id(b), kind: 'wind', l: x0 + 1, r: x0 + len - 1, b: b.y, t: b.y + 6, force: dir * (11 + b.d * 6) });
+    arc(b, x0 + 3, x0 + len - 3, b.y + 1.2, 2.2, 7); if (b.d > 0.4 && hasEnemyRoom(b)) enemy(b, 'coal', x0 + len * 0.55, b.y);
+  },
+  honey(b) { // ginger world: sticky honey slows your run, so jump the pools
+    const x0 = b.x, len = 16; gnd(b, len);
+    b.L.zones.push({ id: id(b), kind: 'honey', l: x0 + 3, r: x0 + len - 3, b: b.y, t: b.y + 0.9, force: 0.5 });
+    arc(b, x0 + 3, x0 + len - 3, b.y + 1.4, 2.4, 7); if (b.d > 0.45 && hasEnemyRoom(b)) enemy(b, 'coal', x0 + len * 0.7, b.y);
+  },
+  vent(b) { // workshop: steam vents lift you up to high candy and ornaments
+    const x0 = b.x, len = 18; gnd(b, len); const cx = x0 + len / 2;
+    b.L.zones.push({ id: id(b), kind: 'vent', l: cx - 1.4, r: cx + 1.4, b: b.y, t: b.y + 9, force: 58 });
+    line(b, cx, b.y + 2, cx, b.y + 8, 6); candy(b, cx, b.y + 8.8);
+    if (b.d > 0.5 && hasEnemyRoom(b)) enemy(b, 'drone', x0 + 4, b.y + 3);
   },
   walker(b) {
     const len = 13, x0 = b.x; gnd(b, len);
@@ -161,7 +178,7 @@ export function makeRecipe(def: LevelDef, rng: Rng): string[] {
 }
 
 function emptyLevel(def: LevelDef): Level {
-  return { def, platforms: [], enemies: [], pickups: [], crates: [], hazards: [], checkpoints: [], cannons: [], anchors: [],
+  return { def, platforms: [], enemies: [], pickups: [], crates: [], hazards: [], zones: [], checkpoints: [], cannons: [], anchors: [],
     spawn: { x: 3, y: 0 }, exit: { x: 0, y: 0 }, width: 0, deathY: -22, ornamentCount: 0, secretCount: 0, candyCount: 0,
     arena: null, autorun: def.mode === 'autorun' ? 10 : 0, chase: def.mode === 'chase' ? { x: -14, speed: def.chaseSpeed ?? 4.2 } : null,
     boss: def.boss ?? null, bossSpawn: null, nextId: 1 };

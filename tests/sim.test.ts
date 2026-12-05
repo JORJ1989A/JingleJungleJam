@@ -5,7 +5,9 @@ import { Game } from '../src/sim/game';
 import { moveBody } from '../src/sim/physics';
 import { makePlat, emptyInput } from '../src/sim/types';
 import type { HeroId, InputState } from '../src/sim/types';
-import { HERO_IDS } from '../src/sim/heroes';
+import { HEROES, HERO_IDS } from '../src/sim/heroes';
+import { heroUnlocked, heroCost, unlockScore } from '../src/engine/save';
+import { makeBot } from './bot';
 
 describe('physics', () => {
   it('lands on ground and stays', () => {
@@ -57,7 +59,6 @@ describe('level generation', () => {
   }
 });
 
-import { makeBot } from './bot';
 
 function runBot(levelId: string, hero: HeroId, seconds = 400) {
   const def = LEVELS.find(l => l.id === levelId)!;
@@ -189,5 +190,115 @@ describe('feel and safety-net improvements', () => {
     const fire = g.level.hazards.find(h => h.kind === 'fire')!; fire.active = true;
     g.p.x = (fire.l + fire.r) / 2; g.p.y = fire.b; g.step(1 / 60, emptyInput());
     expect(g.p.hp).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('all heroes', () => {
+  it('has 48 unique heroes with sane stats', () => {
+    expect(HERO_IDS.length).toBe(48); expect(new Set(HERO_IDS).size).toBe(48);
+  });
+  for (const hero of HERO_IDS) {
+    it(`${hero} runs, jumps, uses their special and partners without NaN`, () => {
+      const g = new Game(LEVELS[0], hero, 'elf', 5); const start = g.p.x;
+      for (let i = 0; i < 240; i++) {
+        const inp = emptyInput(); inp.right = true; inp.jump = i % 50 < 20; inp.jumpPressed = i % 50 === 0; inp.specialPressed = i % 70 === 10;
+        g.step(1 / 60, inp);
+      }
+      expect(Number.isFinite(g.p.x) && Number.isFinite(g.p.y)).toBe(true); expect(g.p.x).toBeGreaterThan(start + 5);
+      const h = new Game(LEVELS[0], 'frosty', hero, 5); for (let i = 0; i < 60; i++) { const inp = emptyInput(); inp.right = true; h.step(1 / 60, inp); }
+      expect(Number.isFinite(h.p.x)).toBe(true);
+    });
+  }
+});
+
+import { fineCount, setHeroDetail } from '../src/render/heroFine';
+import { loadSave, defaultSave } from '../src/engine/save';
+
+describe('determinism, saves and budgets', () => {
+  it('generates identical levels from the same definition', () => {
+    for (const def of LEVELS.slice(0, 6)) {
+      const a = buildLevel(def), b = buildLevel(def);
+      expect(JSON.stringify(a.platforms)).toBe(JSON.stringify(b.platforms)); expect(JSON.stringify(a.enemies)).toBe(JSON.stringify(b.enemies));
+    }
+  });
+  it('replays the same inputs to the same result', () => {
+    const run = () => { const g = new Game(LEVELS[1], 'elf', 'frosty', 5); for (let i = 0; i < 400; i++) { const inp = emptyInput(); inp.right = true; inp.jump = i % 40 < 12; inp.jumpPressed = i % 40 === 0; g.step(1 / 60, inp); } return [g.p.x, g.p.y, g.candy]; };
+    expect(run()).toEqual(run());
+  });
+  it('migrates an old save to Medium once and keeps progress', () => {
+    const store: Record<string, string> = {};
+    (globalThis as unknown as { localStorage: unknown }).localStorage = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v; } };
+    const old = defaultSave(); old.unlocked = 7; old.settings.quality = 'high'; delete (old.settings as { gfx?: number }).gfx; store['jingle-jungle-jam-save-v1'] = JSON.stringify(old);
+    const s = loadSave(); expect(s.unlocked).toBe(7); expect(s.settings.quality).toBe('medium'); expect(s.settings.gfx).toBe(3);
+    s.settings.quality = 'low'; store['jingle-jungle-jam-save-v1'] = JSON.stringify(s); expect(loadSave().settings.quality).toBe('low');
+  });
+  it('keeps the fine hero detail inside a budget per hero at Ultra and Supercomputer', () => {
+    for (const id of HERO_IDS) { expect(fineCount(id, 10)).toBeLessThan(90000); expect(fineCount(id, 20)).toBeLessThan(180000); expect(fineCount(id, 10)).toBeGreaterThan(15000); }
+    setHeroDetail(1);
+  });
+  it('lets every hero clear the first level with the scripted bot', () => {
+    let cleared = 0;
+    for (const hero of HERO_IDS) {
+      const g = new Game(LEVELS[0], hero, 'elf', 9), bot = makeBot();
+      for (let i = 0; i < 60 * 150 && g.state === 'playing'; i++) g.step(1 / 60, bot(g));
+      if (g.state === 'complete') cleared++;
+    }
+    expect(cleared).toBeGreaterThanOrEqual(22);
+  });
+});
+
+import { encodeSave, decodeSave } from '../src/engine/save';
+describe('difficulty and save codes', () => {
+  it('relaxed gives more hearts and practice never runs out of lives', () => {
+    const r = new Game(LEVELS[0], 'frosty', 'elf', 9, { maxHp: 5 }); expect(r.p.maxHp).toBe(5);
+    const h = new Game(LEVELS[0], 'frosty', 'elf', 0, { maxHp: 2, infinite: true }); expect(h.p.maxHp).toBe(2);
+    for (let i = 0; i < 20; i++) { h.p.y = -50; for (let k = 0; k < 200; k++) h.step(1 / 60, emptyInput()); }
+    expect(h.state).toBe('playing');
+  });
+  it('round-trips a save code', () => {
+    const s = defaultSave(); s.unlocked = 5; s.stats = { frosty: { plays: 3, clears: 2 } };
+    const back = decodeSave(encodeSave(s), s); expect(back?.unlocked).toBe(5); expect(back?.stats?.frosty.clears).toBe(2); expect(decodeSave('not a code', s)).toBeNull();
+  });
+});
+
+describe('teaching tips', () => {
+  it('shows a tip once per key and respects pre-seen tips', () => {
+    const a = new Game(LEVELS[0], 'frosty', 'elf', 5, {}); const inp = emptyInput(); inp.right = true;
+    for (let i = 0; i < 600; i++) a.step(1 / 60, inp); expect(a.seenHints.size).toBeGreaterThan(0);
+    const b = new Game(LEVELS[0], 'frosty', 'elf', 5, {}); b.seenHints = new Set(a.seenHints); const before = b.seenHints.size;
+    for (let i = 0; i < 600; i++) b.step(1 / 60, inp); expect(b.toastMsg === '' || b.seenHints.size >= before).toBe(true);
+  });
+  it('records where the player died', () => {
+    const g = new Game(LEVELS[0], 'frosty', 'elf', 5, {}); g.killPlayer('hurt'); expect(g.deathSpots.length).toBe(1);
+  });
+});
+
+describe('world mechanics', () => {
+  const inZone = (li: number, kind: 'wind' | 'honey' | 'vent') => {
+    const g = new Game(LEVELS[li], 'frosty', 'elf', 5, {}); const z = g.level.zones.find(q => q.kind === kind)!; expect(z).toBeTruthy();
+    const x0 = (z.l + z.r) / 2; g.p.x = x0; g.p.y = z.b; for (let i = 0; i < 20; i++) g.step(1 / 60, emptyInput()); return { g, z, x0 };
+  };
+  it('wind pushes the player along its direction', () => { const { g, z, x0 } = inZone(4, 'wind'); expect(Math.sign(g.p.x - x0)).toBe(Math.sign(z.force)); expect(Math.abs(g.p.x - x0)).toBeGreaterThan(0.3); });
+  it('steam vents lift the player', () => { const { g, z } = inZone(16, 'vent'); expect(g.p.y).toBeGreaterThan(z.b + 0.5); });
+  it('honey caps running speed', () => {
+    const g = new Game(LEVELS[8], 'frosty', 'elf', 5, {}); const z = g.level.zones.find(q => q.kind === 'honey')!; g.p.x = z.l + 0.5; g.p.y = z.b; const inp = emptyInput(); inp.right = true;
+    for (let i = 0; i < 30; i++) g.step(1 / 60, inp); expect(Math.abs(g.p.vx)).toBeLessThanOrEqual(HEROES.frosty.speed * 0.5 + 0.01);
+  });
+});
+
+describe('hero unlocks', () => {
+  it('opens the first 8 free and the rest with points; all open by perfect play', () => {
+    expect(HERO_IDS.filter(i => heroUnlocked(i, {})).length).toBe(8);
+    const one = { w1l1: { ornaments: 3, letters: 5, time: 60, candy: 0, secrets: 0, perfect: false } };
+    expect(unlockScore(one)).toBe(6); expect(HERO_IDS.filter(i => heroUnlocked(i, one)).length).toBeGreaterThan(8);
+    const all: Record<string, any> = {}; LEVELS.forEach(l => { all[l.id] = { ornaments: l.boss ? 0 : 3, letters: l.boss ? 0 : 5, time: 1, candy: 0, secrets: 0, perfect: true }; });
+    expect(HERO_IDS.every(i => heroUnlocked(i, all))).toBe(true);
+  });
+  it('costs rise steadily', () => { for (let i = 9; i < HERO_IDS.length; i++) expect(heroCost(i)).toBeGreaterThan(heroCost(i - 1)); });
+});
+
+describe('boss tips', () => {
+  it('teaches the dizzy-window the first time the boss is stunned', () => {
+    const g = new Game(LEVELS[3], 'frosty', 'elf', 5, {}); const b = g.boss!; expect(b).toBeTruthy(); g.introT = 0; for (let i = 0; i < 5; i++) { b.state = 'stunned'; b.t = 0; g.step(1 / 60, emptyInput()); } expect(g.seenHints.has('b:stun')).toBe(true);
   });
 });

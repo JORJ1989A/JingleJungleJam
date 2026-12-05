@@ -3,7 +3,10 @@ export type PKind = 'ground' | 'ice' | 'oneway' | 'crumble' | 'bounce' | 'brittl
 export type ThemeId = 'forest' | 'ice' | 'ginger' | 'mall' | 'workshop';
 export type EnemyKind = 'coal' | 'nut' | 'gremlin' | 'drone' | 'hog';
 export type BossKind = 'gumdrop' | 'icicle' | 'gingerbrute' | 'mannequin' | 'king';
-export type HeroId = 'frosty' | 'elf' | 'reindeer' | 'mallsanta' | 'realsanta' | 'fatman';
+export type HeroId = 'frosty' | 'elf' | 'reindeer' | 'mallsanta' | 'realsanta' | 'fatman'
+  | 'crumb' | 'nutcracker' | 'waddles' | 'bruno' | 'halo' | 'cinder' | 'tintin' | 'flurry' | 'shelfie' | 'yule'
+  | 'lumi' | 'fiddle' | 'molar' | 'nugget' | 'daisy' | 'pounce' | 'jester' | 'dotty' | 'blizzo' | 'choo' | 'dusty' | 'finch' | 'dolly' | 'sinker' | 'tinsel' | 'stag'
+  | 'cogsby' | 'twirl' | 'cymbo' | 'patch' | 'tubby' | 'ripple' | 'jugsy' | 'croak' | 'riffraff' | 'chainsy' | 'scrimp' | 'quill' | 'bowler' | 'goggles' | 'puff' | 'glim';
 export type LevelMode = 'normal' | 'autorun' | 'chase' | 'boss';
 
 export interface Platform {
@@ -40,9 +43,10 @@ export interface LevelDef {
   boss?: BossKind; recipe?: string[]; music: number; blurb: string;
 }
 
+export interface Zone { id: number; kind: 'wind' | 'honey' | 'vent'; l: number; r: number; b: number; t: number; force: number }
 export interface Level {
   def: LevelDef;
-  platforms: Platform[]; enemies: Enemy[]; pickups: Pickup[]; crates: Crate[]; hazards: Hazard[];
+  platforms: Platform[]; enemies: Enemy[]; pickups: Pickup[]; crates: Crate[]; hazards: Hazard[]; zones: Zone[];
   checkpoints: Checkpoint[]; cannons: Cannon[]; anchors: Anchor[];
   spawn: { x: number; y: number }; exit: { x: number; y: number };
   width: number; deathY: number; ornamentCount: number; secretCount: number; candyCount: number;
