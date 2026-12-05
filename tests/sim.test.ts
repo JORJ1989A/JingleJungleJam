@@ -16,7 +16,7 @@ describe('physics', () => {
   });
   it('one-way platforms only catch from above', () => {
     const plats = [makePlat(1, 'oneway', -5, 5, 2, 1.5)];
-    const up = { x: 0, y: 0, w: 1, h: 1.7, vx: 0, vy: 12, onGround: false, standing: null };
+    const up = { x: 0, y: 0, w: 1, h: 1.7, vx: 0, vy: 16, onGround: false, standing: null };
     let passedThrough = false;
     for (let i = 0; i < 90; i++) { up.vy -= 38 / 60; moveBody(up, plats, 1 / 60); if (up.y > 1.9 && up.vy > 0) passedThrough = true; }
     expect(up.y).toBeCloseTo(2, 2); expect(up.onGround).toBe(true);
