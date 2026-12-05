@@ -1,0 +1,18 @@
+# Changelog: 100 improvements
+
+Verified: typecheck, 37 sim tests, production build, headless-Chrome smoke test (no console errors). Not verified: real GPU, Safari, physical gamepad, human playtest, and the audio additions by ear.
+
+## Gameplay and feel (1-30)
+1. Coyote time 0.12 s. 2. Jump buffer 0.16 s. 3. Apex hang when jump is held. 4. Roll-jump momentum boost. 5. Down+jump drops through one-way platforms. 6. 0.6 s invulnerability after swapping heroes. 7. Hitstop on taking damage. 8. Hitstop on kills. 9. Hitstop on boss hits. 10. Boss-death slow motion. 11. 2.5 s respawn invulnerability. 12. Frosty takes double fire damage. 13. Pit rescue: first fall costs a heart and returns you to the last safe spot. 14. Stomp combos. 15. Combo candy bonus. 16. "Stomp combo" toast. 17. Checkpoints fully heal. 18. Larger ornament and letter pickup reach. 19. Assist magnet for ornaments and letters. 20. Drones swoop. 21. Mall Santa gifts ricochet once. 22. Boss minion cap of 4. 23. Boss heart pickup on each phase change. 24. Slam telegraph tracks the player. 25. Tutorial hints in the first level. 26. Toast queue so messages don't overwrite. 27. Level par times. 28. S/A/B/C ranks. 29. Rescue count tracked. 30. Best combo tracked.
+
+## Visuals (31-60)
+31-33. Contact-shadow blobs under hero, partner and enemies. 34. Run dust. 35. Roll afterimages. 36. Dash afterimages. 37. Frosty steam near fire. 38. FOV kick at speed. 39. Look-down camera when falling fast. 40. Win-camera zoom. 41. Red hurt tint. 42. Abyss shimmer. 43. Hero rim light. 44. Boss aura. 45. Slam target ring. 46. Projectile trails. 47. Elf hook-anchor highlight. 48. Pulsing ornaments. 49. Flickering checkpoint lamps. 50. Exit gate sparkles. 51. Minion pop-in scale. 52. Roll-jump effect. 53. Drop-through effect. 54. Rescue effect. 55. Swoop effect. 56. Boss ring burst. 57. Win pose. 58. Brighter candy glow. 59. Clouds, stars and sun in themes. 60. Title screen cycles heroes and animations.
+
+## Audio (61-72)
+61. Footsteps. 62. Heartbeat at 1 HP. 63. Chase rumble. 64. Level start jingle. 65. Stereo panning of effects. 66. Per-theme ambient loops. 67. Music ducks while paused. 68. Boss music ramps by phase. 69. Candy pickup pitch streak. 70. Combo pitch rise. 71. Swoop, roll-jump, rescue and drop sounds. 72. M toggles mute.
+
+## UI and settings (73-99)
+73. Hover sounds. 74. Continue button on the title. 75. Hero stat bars. 76. Map totals header. 77. Rank letters on map nodes. 78. Ornament dots on map nodes. 79. Goal line on level banner. 80. Low-HP heart pulse. 81. MERRY letter pop. 82. Chase distance text. 83. Pause controls list. 84. Results: par time. 85. Results: best combo. 86. Results: rescues. 87. Results: rank medal. 88. Best rank saved. 89. Screen shake toggle. 90. Reduce flashing toggle. 91. FPS counter toggle. 92. Auto-lower graphics. 93. Camera distance slider. 94. Fullscreen button. 95. Pause on window blur. 96. F fullscreen hotkey. 97. F3 FPS hotkey. 98. R restarts from pause. 99. Enter/Space continues from results.
+
+## Infrastructure (100)
+100. Three.js split into its own chunk, plus new tests (pit rescue, drop-through, combos, ranks, Frosty fire, boss hitstop).

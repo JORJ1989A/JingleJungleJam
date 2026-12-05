@@ -8,17 +8,17 @@ export const DEFAULT_KEYS: Record<Action, string[]> = {
   jump: ['Space', 'KeyZ'], roll: ['ShiftLeft', 'ShiftRight', 'KeyX'], special: ['KeyC', 'KeyE'], swap: ['Tab', 'KeyQ'], pause: ['Escape', 'KeyP'],
 };
 
-export interface LevelResult { ornaments: number; letters: number; time: number; candy: number; secrets: number; perfect: boolean; }
+export interface LevelResult { ornaments: number; letters: number; time: number; candy: number; secrets: number; perfect: boolean; rank?: string; }
 export interface SaveData {
   version: 1; unlocked: number; results: Record<string, LevelResult>; lead: HeroId; partner: HeroId;
-  settings: { quality: 'high' | 'medium' | 'low'; music: number; sfx: number; keys: Record<Action, string[]> };
+  settings: { quality: 'high' | 'medium' | 'low'; music: number; sfx: number; keys: Record<Action, string[]>; shake: boolean; reduceFlash: boolean; showFps: boolean; zoom: number; autoQuality: boolean };
   heroesSeen: boolean;
 }
 
 const KEY = 'jingle-jungle-jam-save-v1';
 export function defaultSave(): SaveData {
   return { version: 1, unlocked: 0, results: {}, lead: 'frosty', partner: 'elf', heroesSeen: false,
-    settings: { quality: 'high', music: 0.6, sfx: 0.8, keys: JSON.parse(JSON.stringify(DEFAULT_KEYS)) } };
+    settings: { quality: 'high', music: 0.6, sfx: 0.8, keys: JSON.parse(JSON.stringify(DEFAULT_KEYS)), shake: true, reduceFlash: false, showFps: false, zoom: 1, autoQuality: true } };
 }
 export function loadSave(): SaveData {
   try {

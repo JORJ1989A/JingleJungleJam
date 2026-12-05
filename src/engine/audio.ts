@@ -14,7 +14,7 @@ const THEMES: Theme[] = [
 
 export class AudioEngine {
   ctx: AudioContext | null = null; master!: GainNode; musicGain!: GainNode; sfxGain!: GainNode; noiseBuf!: AudioBuffer;
-  musicVol = 0.6; sfxVol = 0.8; theme = -1; step = 0; nextTime = 0; timer: number | null = null; intensity = 0; playing = false;
+  musicVol = 0.6; sfxVol = 0.8; pan = 0; muted = false; ducked = false; candyStreak = 0; lastCandy = 0; ambSrc: AudioBufferSourceNode | null = null; ambGain: GainNode | null = null; theme = -1; step = 0; nextTime = 0; timer: number | null = null; intensity = 0; playing = false;
 
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') void this.ctx.resume(); return; }
@@ -30,7 +30,19 @@ export class AudioEngine {
   }
   setVolumes(music: number, sfx: number) {
     this.musicVol = music; this.sfxVol = sfx;
-    if (this.ctx) { this.musicGain.gain.value = music * 0.5; this.sfxGain.gain.value = sfx; }
+    if (this.ctx) { this.musicGain.gain.value = music * 0.5 * (this.ducked ? 0.25 : 1); this.sfxGain.gain.value = sfx; }
+  }
+  toggleMute(): boolean { this.muted = !this.muted; if (this.ctx) this.master.gain.value = this.muted ? 0 : 0.8; return this.muted; }
+  setDuck(on: boolean) { this.ducked = on; this.setVolumes(this.musicVol, this.sfxVol); }
+  /** Quiet looping ambience per theme (wind on the ice, a hum in the workshop...). */
+  setAmbient(theme: string | null) {
+    const c = this.ctx; if (!c) return;
+    if (this.ambSrc) { try { this.ambSrc.stop(); } catch { /* already stopped */ } this.ambSrc = null; }
+    if (!theme) return;
+    const cfg: Record<string, [number, number, BiquadFilterType, number]> = { ice: [0.09, 500, 'bandpass', 0.7], forest: [0.03, 1800, 'bandpass', 0.5], ginger: [0.04, 300, 'lowpass', 0.6], mall: [0.035, 700, 'lowpass', 0.5], workshop: [0.07, 160, 'lowpass', 1.2] };
+    const k = cfg[theme]; if (!k) return;
+    const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); src.buffer = this.noiseBuf; src.loop = true; f.type = k[2]; f.frequency.value = k[1]; f.Q.value = k[3]; g.gain.value = k[0];
+    src.connect(f); f.connect(g); g.connect(this.sfxGain); src.start(); this.ambSrc = src; this.ambGain = g;
   }
 
   private tone(freq: number, dur: number, type: Wave, vol: number, when = 0, slide = 0, dest?: AudioNode) {
@@ -38,28 +50,45 @@ export class AudioEngine {
     const t = c.currentTime + when, o = c.createOscillator(), g = c.createGain();
     o.type = type; o.frequency.setValueAtTime(freq, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq + slide), t + dur);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(dest ?? this.sfxGain); o.start(t); o.stop(t + dur + 0.02);
+    o.connect(g); this.out(g, dest); o.start(t); o.stop(t + dur + 0.02);
+  }
+  private out(node: AudioNode, dest?: AudioNode) {
+    const c = this.ctx!;
+    if (this.pan !== 0 && !dest && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = this.pan; node.connect(p); p.connect(this.sfxGain); }
+    else node.connect(dest ?? this.sfxGain);
   }
   private noise(dur: number, vol: number, when = 0, hp = 800, dest?: AudioNode) {
     const c = this.ctx; if (!c) return;
     const t = c.currentTime + when, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
     s.buffer = this.noiseBuf; f.type = 'highpass'; f.frequency.value = hp;
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f); f.connect(g); g.connect(dest ?? this.sfxGain); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
+    s.connect(f); f.connect(g); this.out(g, dest); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
   }
 
-  sfx(name: string, n = 0) {
+  sfx(name: string, n = 0, pan = 0) {
     if (!this.ctx) return;
+    this.pan = pan;
+    try { this.play(name, n); } finally { this.pan = 0; }
+  }
+  private play(name: string, n: number) {
     switch (name) {
       case 'jump': this.tone(330, 0.16, 'square', 0.18, 0, 330); break;
       case 'doublejump': this.tone(520, 0.14, 'square', 0.16, 0, 400); break;
       case 'land': this.noise(0.08, 0.15, 0, 300); break;
-      case 'candy': this.tone(1200 + n * 0, 0.09, 'triangle', 0.16); this.tone(1800, 0.12, 'sine', 0.1, 0.05); break;
+      case 'candy': { const now = this.ctx!.currentTime; this.candyStreak = now - this.lastCandy < 0.55 ? Math.min(9, this.candyStreak + 1) : 0; this.lastCandy = now; const m = 1 + this.candyStreak * 0.07; this.tone(1200 * m, 0.09, 'triangle', 0.16); this.tone(1800 * m, 0.12, 'sine', 0.1, 0.05); break; }
+      case 'step': this.noise(0.04, 0.05, 0, 900 + Math.random() * 500); break;
+      case 'beat': this.tone(70, 0.12, 'sine', 0.35); this.tone(60, 0.14, 'sine', 0.3, 0.16); break;
+      case 'rumble': this.noise(0.5, 0.1 + n * 0.25, 0, 60); this.tone(48, 0.5, 'sawtooth', 0.05 + n * 0.12); break;
+      case 'start': [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.25, 'triangle', 0.18, i * 0.09)); break;
+      case 'swoop': this.tone(600, 0.35, 'sawtooth', 0.1, 0, -450); break;
+      case 'rolljump': this.tone(400, 0.2, 'square', 0.12, 0, 500); break;
+      case 'rescue': [392, 523, 659].forEach((f, i) => this.tone(f, 0.2, 'sine', 0.2, i * 0.08)); break;
+      case 'drop': this.tone(300, 0.1, 'triangle', 0.1, 0, -150); break;
       case 'ornament': [660, 880, 1320, 1760].forEach((f, i) => this.tone(f, 0.35, 'sine', 0.22, i * 0.08)); break;
       case 'letter': [784, 988, 1175].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.2, i * 0.06)); break;
       case 'heart': [523, 659, 784].forEach((f, i) => this.tone(f, 0.18, 'triangle', 0.2, i * 0.07)); break;
       case 'life': [523, 659, 784, 1046, 1318].forEach((f, i) => this.tone(f, 0.2, 'square', 0.15, i * 0.07)); break;
-      case 'stomp': this.tone(220, 0.12, 'square', 0.22, 0, -140); this.noise(0.08, 0.15); break;
+      case 'stomp': { const m = 1 + Math.min(8, n) * 0.09; this.tone(220 * m, 0.12, 'square', 0.22, 0, -140); this.noise(0.08, 0.15); if (n >= 2) this.tone(660 * m, 0.15, 'triangle', 0.15, 0.05); break; }
       case 'kill': this.tone(300, 0.15, 'sawtooth', 0.14, 0, -200); break;
       case 'clink': this.tone(1400, 0.08, 'square', 0.12); this.tone(900, 0.1, 'square', 0.1, 0.03); break;
       case 'hurt': this.tone(300, 0.3, 'sawtooth', 0.22, 0, -220); break;

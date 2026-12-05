@@ -152,6 +152,7 @@ export function poseRig(r: Rig, p: PoseInput) {
     case 'spin': r.body.position.y = -center; r.body.rotation.y = -t * 26; r.armL.rotation.z = 1.6; r.armR.rotation.z = -1.6; break;
     case 'hook': r.body.position.y = -center; r.body.rotation.z = -0.5; r.armL.rotation.z = 3.0; r.armR.rotation.z = 2.8; break;
     case 'hurt': r.body.position.y = -center; r.body.rotation.z = 0.5; r.armL.rotation.z = 2.4; r.armR.rotation.z = 2.4; r.legL.rotation.z = -0.5; break;
+    case 'win': r.body.position.y = -center + Math.abs(Math.sin(t * 6)) * 0.3; r.armL.rotation.z = 2.9 + Math.sin(t * 12) * 0.25; r.armR.rotation.z = 2.9 - Math.sin(t * 12) * 0.25; r.legL.rotation.z = Math.sin(t * 6) * 0.3; r.legR.rotation.z = -Math.sin(t * 6) * 0.3; r.head.rotation.z = Math.sin(t * 6) * 0.15; break;
     case 'dead': r.body.position.y = -center; r.spin.rotation.z = t * 8; r.armL.rotation.z = 2.5; r.armR.rotation.z = 2.5; break;
   }
   sy *= 1 - p.squash * 0.28; sx *= 1 + p.squash * 0.22;
@@ -269,7 +270,7 @@ export function buildCandy(): THREE.Mesh {
     for (let i = 1; i <= 10; i++) { const a = (i / 10) * Math.PI; pts.push(new THREE.Vector3(Math.sin(a) * 0.16, 0.28 + (1 - Math.cos(a)) * 0.1, 0)); }
     candyGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.055, 8, false);
   }
-  const m = new THREE.Mesh(candyGeo, mat(0xffffff, { map: stripeTex(0xe8283c, 0xffffff, 3), rough: 0.35, emissive: 0x330000, ei: 0.4 })); m.castShadow = false; m.rotation.z = -0.2; m.scale.setScalar(1.7); return m;
+  const m = new THREE.Mesh(candyGeo, mat(0xffffff, { map: stripeTex(0xe8283c, 0xffffff, 3), rough: 0.35, emissive: 0x551111, ei: 0.9 })); m.castShadow = false; m.rotation.z = -0.2; m.scale.setScalar(1.7); return m;
 }
 export function buildOrnament(): G {
   const g = new THREE.Group(); const gold = mat(0xffd23f, { rough: 0.12, metal: 1, emissive: 0xaa6600, ei: 0.7 });

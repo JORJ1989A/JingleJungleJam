@@ -83,3 +83,6 @@ Levels are data. Open `src/sim/levels.ts` and add a row:
 * Rendering was checked in headless Chrome with a software GL driver, including menus, every theme and boss arenas. It has not been run on a real GPU, Safari, or with a physical gamepad.
 * "AAA polish" is approximated with lighting, shadows, bloom, colour grading, particles, squash-and-stretch and parallax, but the art is procedural primitives, not authored assets.
 * The Elf's Candy Hook only latches onto hook anchors that appear in some gaps. Elsewhere the special is an air-dash.
+
+## Recent additions
+See [CHANGELOG.md](CHANGELOG.md). Extras: drop through platforms with Down+Jump, stomp combos, pit rescue, S/A/B/C ranks, settings toggles (shake, reduce flashing, FPS, auto graphics), hotkeys M (mute), F (fullscreen), F3 (FPS), R (restart from pause). 37 tests.

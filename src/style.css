@@ -73,3 +73,12 @@ select { font:inherit; padding:.3em .6em; border-radius:8px; }
 .confetti { position:absolute; inset:0; pointer-events:none; overflow:hidden; } .confetti i { position:absolute; top:-10px; width:10px; height:16px; animation:fall linear infinite; }
 @keyframes fall { to { transform:translateY(110vh) rotate(720deg); } }
 @media (max-width:900px){ .worlds{ grid-template-columns:repeat(2,1fr); overflow:auto; } .hero-grid{ grid-template-columns:repeat(2,1fr); max-width:90vw; } .info{ max-width:90vw; } }
+
+.heart.low { animation:beat .8s infinite; } @keyframes beat { 0%,100% { transform:scale(1);} 20% { transform:scale(1.18);} 40% { transform:scale(1);} }
+.letters span.pop { animation:pop .6s ease; } @keyframes pop { 0% { transform:scale(.4) rotate(-20deg);} 60% { transform:scale(1.5) rotate(8deg);} 100% { transform:scale(1);} }
+.rank { margin:1vh auto 0; width:2.2em; height:2.2em; line-height:2.2em; border-radius:50%; font-size:clamp(28px,4vw,54px); font-weight:900; border:4px solid #fff; text-shadow:0 3px 0 rgba(0,0,0,.4); animation:rankin .7s .4s both cubic-bezier(.2,1.6,.4,1); }
+.rank.rS { background:radial-gradient(circle at 30% 30%,#fff3b0,#ffb703); color:#7a3d00; box-shadow:0 0 30px #ffd23f; } .rank.rA { background:linear-gradient(#69db7c,#2a8a3f); } .rank.rB { background:linear-gradient(#6ec6ff,#1c7ed6); } .rank.rC { background:linear-gradient(#b0b7c9,#6b7390); }
+@keyframes rankin { from { transform:scale(3) rotate(-30deg); opacity:0; } to { transform:none; opacity:1; } }
+.title-logo { animation:bob 3.5s ease-in-out infinite; } @keyframes bob { 0%,100% { transform:rotate(-2.5deg) translateY(0);} 50% { transform:rotate(-1.5deg) translateY(-8px);} }
+.bossbar .bb { background:linear-gradient(90deg,rgba(0,0,0,.55) 0,rgba(0,0,0,.55) 33.2%,#fff 33.3%,#fff 33.6%,rgba(0,0,0,.55) 33.7%,rgba(0,0,0,.55) 66.5%,#fff 66.6%,#fff 66.9%,rgba(0,0,0,.55) 67%); }
+#overlay { position:fixed; top:6px; right:10px; z-index:40; font:700 12px monospace; color:#9f9; text-shadow:0 1px 2px #000; pointer-events:none; text-align:right; }

@@ -66,12 +66,32 @@ function toyBlocks(rng: Rng) {
   for (let i = 0; i < 4; i++) { const s = rng.range(1.6, 2.6); const b = box(s, s, s, mat(rng.pick(cs), { rough: 0.5 })); b.position.set(rng.range(-1.5, 1.5), s / 2 + (i > 1 ? 2 : 0), rng.range(-0.5, 0.5)); b.rotation.y = rng.range(-0.4, 0.4); g.add(b); } return g;
 }
 
+
+function addClouds(g: THREE.Group, w: number, rng: Rng, anim: ((t: number) => void)[], color = '#ffffff', y0 = 30, y1 = 60) {
+  for (let i = 0; i < 16; i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(color), transparent: true, opacity: rng.range(0.35, 0.7), depthWrite: false, fog: false }));
+    const sx = rng.range(30, 70); sp.scale.set(sx, sx * 0.3, 1); const bx = rng.range(-60, w + 120), by = rng.range(y0, y1); sp.position.set(bx, by, rng.range(-150, -110)); const spd = rng.range(0.3, 0.9);
+    anim.push(t => { sp.position.x = bx + t * spd; });
+    g.add(sp);
+  }
+}
+function addStars(g: THREE.Group, w: number, rng: Rng, n = 260) {
+  const pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { pos[i * 3] = rng.range(-80, w + 160); pos[i * 3 + 1] = rng.range(25, 95); pos[i * 3 + 2] = rng.range(-170, -130); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 1.4, sizeAttenuation: true, transparent: true, opacity: 0.85, fog: false, depthWrite: false })));
+}
+function addSun(g: THREE.Group, w: number, color: string, anim: ((t: number) => void)[]) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(color), transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  sp.scale.set(90, 90, 1); sp.position.set(w * 0.3, 60, -160); g.add(sp); anim.push(t => { sp.scale.setScalar(90 + Math.sin(t * 0.4) * 4); });
+}
+
 export const THEMES: Record<ThemeId, ThemeCfg> = {
   forest: {
     sky: [0x6ec6ff, 0xbfe9ff, 0xffe6f2], fog: 0xcfeaff, fogNear: 40, fogFar: 190, hemi: [0xdff4ff, 0xffd6e8, 1.1], sun: [0xfff2d6, 2.4], sunDir: [-0.5, 1, 0.8],
     side: 0x7d4f3b, top: 0xf6fbff, topAccent: 0x9be3b0, abyss: 0x35509a, bloom: 0.28, exposure: 1.05,
     particle: { color: 0xffffff, size: 0.16, vy: -1.6, vx: 0.4, count: 700, additive: false },
-    build(g, w, rng) {
+    build(g, w, rng, anim) {
+      addClouds(g, w, rng, anim); addSun(g, w, '#fff6c8', anim);
       scatter(g, rng, -60, w + 80, 38, (x, i) => P(hill([0xffc2d8, 0xc6f1dc, 0xcfe0ff][i % 3], rng.range(22, 34)), x, -14, -95));
       scatter(g, rng, -50, w + 60, 16, (x, i) => P(candyCane(rng.range(12, 22), i % 3 ? 0xe8283c : 0x2f9e44), x, -4, rng.range(-48, -32)));
       scatter(g, rng, -40, w + 50, 7, x => P(pine(rng, rng.range(1.5, 2.2)), x, -2, rng.range(-26, -14)));
@@ -90,7 +110,7 @@ export const THEMES: Record<ThemeId, ThemeCfg> = {
       const aur = new THREE.Mesh(new THREE.PlaneGeometry(w + 300, 70, 1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } },
         vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
         fragmentShader: 'varying vec2 vUv; uniform float t; void main(){ float w=sin(vUv.x*40.0+t*0.6)*0.5+sin(vUv.x*17.0-t*0.4)*0.5; float band=smoothstep(0.0,0.5,vUv.y)*smoothstep(1.0,0.4,vUv.y); vec3 c=mix(vec3(0.1,1.0,0.6),vec3(0.6,0.3,1.0),vUv.y+w*0.2); gl_FragColor=vec4(c, band*(0.35+0.25*w)*0.7); }' }));
-      aur.position.set(w / 2, 45, -130); g.add(aur); anim.push(t => { (aur.material as THREE.ShaderMaterial).uniforms.t.value = t; });
+      aur.position.set(w / 2, 45, -130); g.add(aur); addStars(g, w, rng, 320); addClouds(g, w, rng, anim, '#cfe6ff', 20, 40); anim.push(t => { (aur.material as THREE.ShaderMaterial).uniforms.t.value = t; });
       scatter(g, rng, -60, w + 80, 30, (x, i) => { const c = cone(rng.range(18, 30), rng.range(40, 70), mat(i % 2 ? 0xdff1ff : 0xb8d6f5, { rough: 0.9, flat: true }), 6); return P(c, x, 10, -110); });
       scatter(g, rng, -50, w + 60, 12, x => { const c = new THREE.Group(); for (let k = 0; k < 4; k++) { const s = cone(rng.range(0.8, 1.6), rng.range(7, 15), mat(0xa6e4ff, { rough: 0.1, metal: 0.2, emissive: 0x2a7aa8, ei: 0.5, opacity: 0.8, flat: true }), 5); s.position.set(rng.range(-3, 3), rng.range(3, 6), rng.range(-2, 2)); s.rotation.z = rng.range(-0.4, 0.4); c.add(s); } return P(c, x, -2, rng.range(-40, -22)); });
       scatter(g, rng, -40, w + 50, 8, x => P(pine(rng, rng.range(1.5, 2.1), 0x2c6a7a), x, -1, rng.range(-22, -12)));
@@ -103,7 +123,8 @@ export const THEMES: Record<ThemeId, ThemeCfg> = {
     sky: [0x3a2a6a, 0xff8c5a, 0xffd9a0], fog: 0xf0b88a, fogNear: 35, fogFar: 170, hemi: [0xffe0b8, 0xaa6a4a, 1.3], sun: [0xffc680, 2.6], sunDir: [-0.7, 0.8, 0.8],
     side: 0xb5651d, top: 0xffffff, topAccent: 0xff8fb3, abyss: 0x5a1a1a, bloom: 0.32, exposure: 1.05,
     particle: { color: 0xffe0b0, size: 0.13, vy: -1.2, vx: 0.8, count: 600, additive: true },
-    build(g, w, rng) {
+    build(g, w, rng, anim) {
+      addClouds(g, w, rng, anim, '#ffd7b0', 25, 55); addSun(g, w, '#ffb06a', anim); addStars(g, w, rng, 120);
       scatter(g, rng, -60, w + 80, 34, (x, i) => P(hill([0xc7843d, 0xb5651d, 0xd9a05b][i % 3], rng.range(24, 36)), x, -14, -100));
       scatter(g, rng, -50, w + 60, 14, x => P(gingerHouse(rng, rng.range(2.4, 3.6)), x, -3, rng.range(-50, -32)));
       scatter(g, rng, -40, w + 50, 10, x => P(gingerHouse(rng, rng.range(1.2, 1.7)), x, -1, rng.range(-20, -13)));
@@ -137,6 +158,7 @@ export const THEMES: Record<ThemeId, ThemeCfg> = {
     side: 0x7a4a3a, top: 0xe8d8c0, topAccent: 0xff9f43, abyss: 0x1a0808, bloom: 0.45, exposure: 1.05,
     particle: { color: 0xffa04d, size: 0.12, vy: 1.4, vx: 0.4, count: 500, additive: true },
     build(g, w, rng, anim) {
+      addStars(g, w, rng, 90);
       scatter(g, rng, -60, w + 80, 26, (x, i) => { const gr = gear(rng.range(8, 16), 14, [0x6a5a4a, 0x8a6a3a, 0x5a4a5a][i % 3]); gr.position.set(x, rng.range(8, 24), rng.range(-110, -70)); const sp = rng.range(0.06, 0.18) * (i % 2 ? 1 : -1); anim.push(t => { gr.rotation.z = t * sp; }); return gr; });
       scatter(g, rng, -50, w + 60, 18, x => { const c = new THREE.Group(); c.add(P(cyl(2, 2.4, 28, mat(0x4a3a3a, { rough: 0.8 }), 8), 0, 14, 0)); c.add(P(cyl(2.4, 2.4, 1, mat(0x2a1a1a), 8), 0, 28.5, 0)); const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex('#ff9f43'), transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending })); gl.scale.set(12, 12, 1); gl.position.y = 29; c.add(gl); return P(c, x, -6, rng.range(-60, -44)); });
       scatter(g, rng, -50, w + 60, 14, (x, i) => { const gr = gear(rng.range(3, 5.5), 10, [0x9a7a4a, 0x7a8a9a][i % 2]); gr.position.set(x, rng.range(5, 12), rng.range(-30, -20)); const sp = rng.range(0.4, 0.9) * (i % 2 ? 1 : -1); anim.push(t => { gr.rotation.z = t * sp; }); return gr; });
