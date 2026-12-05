@@ -33,7 +33,7 @@ export class UI {
   }
 
   heroes() {
-    const s = $('<div class="screen"><h2>Choose your team</h2></div>'); const row = $('<div class="row" style="align-items:flex-start;flex:1"></div>');
+    const s = $('<div class="screen"></div>'); { const hd = $('<div class="row" style="align-items:center;justify-content:space-between;flex-wrap:nowrap;margin-bottom:.8vh"><h2 style="margin:0">Choose your team</h2></div>'); const bk = this.btn('◀ Back', 'ghost', () => this.h.title()), st = this.btn('▶ Start', 'green', () => { this.h.sfx('uiOk'); this.h.startLevel(Math.min(this.save.unlocked, LEVELS.length - 1)); }); for (const b of [bk, st]) { b.style.minWidth = '0'; b.style.margin = '0'; b.style.fontSize = '16px'; b.style.padding = '.45em 1.2em'; } hd.prepend(bk); hd.append(st); s.appendChild(hd); } const row = $('<div class="row" style="align-items:flex-start;flex:1"></div>');
     const left = $('<div></div>'); const grid = $('<div class="hero-grid"></div>'); const info = $('<div class="panel info"></div>');
     let sel = this.save.lead; const render = (focus: HeroId) => {
       grid.innerHTML = '';
@@ -52,7 +52,7 @@ export class UI {
     };
     render(sel); left.append(grid);
     row.style.gap = '1.5vw'; left.style.flex = '1'; info.style.maxWidth = 'min(34vw,440px)'; info.style.maxHeight = '72vh'; info.style.overflowY = 'auto'; row.append(left, info); s.appendChild(row);
-    const foot = $('<div></div>'); foot.append(this.btn('◀ Back', 'ghost', () => this.h.title()), this.btn('Choose a level ▶', 'gold', () => this.h.map())); s.appendChild(foot); this.show(s);
+    const foot = $('<div></div>'); foot.append(this.btn('◀ Back', 'ghost', () => this.h.title()), this.btn('▶ Start', 'green', () => { this.h.sfx('uiOk'); this.h.startLevel(Math.min(this.save.unlocked, LEVELS.length - 1)); }), this.btn('Choose a level', 'gold', () => this.h.map())); s.appendChild(foot); this.show(s);
   }
 
   map(nextIdx: number) {

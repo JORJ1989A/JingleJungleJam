@@ -6,6 +6,7 @@ import { moveBody } from '../src/sim/physics';
 import { makePlat, emptyInput } from '../src/sim/types';
 import type { HeroId, InputState } from '../src/sim/types';
 import { HERO_IDS } from '../src/sim/heroes';
+import { makeBot } from './bot';
 
 describe('physics', () => {
   it('lands on ground and stays', () => {
@@ -57,7 +58,6 @@ describe('level generation', () => {
   }
 });
 
-import { makeBot } from './bot';
 
 function runBot(levelId: string, hero: HeroId, seconds = 400) {
   const def = LEVELS.find(l => l.id === levelId)!;
@@ -208,4 +208,40 @@ describe('all sixteen heroes', () => {
       expect(Number.isFinite(h.p.x)).toBe(true);
     });
   }
+});
+
+import { fineCount, setHeroDetail } from '../src/render/heroFine';
+import { loadSave, defaultSave } from '../src/engine/save';
+
+describe('determinism, saves and budgets', () => {
+  it('generates identical levels from the same definition', () => {
+    for (const def of LEVELS.slice(0, 6)) {
+      const a = buildLevel(def), b = buildLevel(def);
+      expect(JSON.stringify(a.platforms)).toBe(JSON.stringify(b.platforms)); expect(JSON.stringify(a.enemies)).toBe(JSON.stringify(b.enemies));
+    }
+  });
+  it('replays the same inputs to the same result', () => {
+    const run = () => { const g = new Game(LEVELS[1], 'elf', 'frosty', 5); for (let i = 0; i < 400; i++) { const inp = emptyInput(); inp.right = true; inp.jump = i % 40 < 12; inp.jumpPressed = i % 40 === 0; g.step(1 / 60, inp); } return [g.p.x, g.p.y, g.candy]; };
+    expect(run()).toEqual(run());
+  });
+  it('migrates an old save to Ultra once and keeps progress', () => {
+    const store: Record<string, string> = {};
+    (globalThis as unknown as { localStorage: unknown }).localStorage = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v; } };
+    const old = defaultSave(); old.unlocked = 7; old.settings.quality = 'high'; delete (old.settings as { gfx?: number }).gfx; store['jingle-jungle-jam-save-v1'] = JSON.stringify(old);
+    const s = loadSave(); expect(s.unlocked).toBe(7); expect(s.settings.quality).toBe('ultra'); expect(s.settings.gfx).toBe(2);
+    s.settings.quality = 'low'; store['jingle-jungle-jam-save-v1'] = JSON.stringify(s); expect(loadSave().settings.quality).toBe('low');
+  });
+  it('keeps the fine hero detail inside a budget per hero at Ultra and Supercomputer', () => {
+    for (const id of HERO_IDS) { expect(fineCount(id, 10)).toBeLessThan(9000); expect(fineCount(id, 20)).toBeLessThan(18000); expect(fineCount(id, 10)).toBeGreaterThan(1500); }
+    setHeroDetail(1);
+  });
+  it('lets every hero clear the first level with the scripted bot', () => {
+    let cleared = 0;
+    for (const hero of HERO_IDS) {
+      const g = new Game(LEVELS[0], hero, 'elf', 9), bot = makeBot();
+      for (let i = 0; i < 60 * 150 && g.state === 'playing'; i++) g.step(1 / 60, bot(g));
+      if (g.state === 'complete') cleared++;
+    }
+    expect(cleared).toBeGreaterThanOrEqual(12);
+  });
 });

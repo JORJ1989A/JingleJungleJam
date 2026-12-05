@@ -25,7 +25,7 @@ export function loadSave(): SaveData {
     const raw = localStorage.getItem(KEY); if (!raw) return defaultSave();
     const d = JSON.parse(raw) as SaveData; const base = defaultSave();
     const out = { ...base, ...d, settings: { ...base.settings, ...d.settings, keys: { ...base.settings.keys, ...(d.settings?.keys ?? {}) } } };
-    if (!out.settings.gfx) { out.settings.quality = 'ultra'; out.settings.gfx = 2; } // one-time move to the new graphics modes, default Ultra
+    if (!d.settings?.gfx) { out.settings.quality = 'ultra'; out.settings.gfx = 2; } // one-time move to the new graphics modes, default Ultra
     return out;
   } catch { return defaultSave(); }
 }

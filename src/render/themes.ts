@@ -26,10 +26,15 @@ function scatter(g: THREE.Group, rng: Rng, x0: number, x1: number, step0: number
 const pastel = [0xff8fb3, 0xffd166, 0x8de1c0, 0x9ad0ff, 0xc3a6ff, 0xff9f7a];
 const stripe = (a: number, b: number, rep = 2) => mat(0xffffff, { map: stripeTex(a, b, rep), rough: 0.35 });
 const snowM = mat(0xf4fbff, { rough: 0.9 });
+const pineSnow = new THREE.MeshStandardMaterial({ color: 0xf4fbff, roughness: 0.9, flatShading: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 
 function pine(rng: Rng, scale: number, col = 0x1f7a4d) {
   const g = new THREE.Group(), m = mat(col, { rough: 0.9, flat: true });
-  for (let i = 0; i < 4; i++) { const c = cone(1.6 - i * 0.28, 1.9, m, 7); c.position.y = 1.6 + i * 1.15; g.add(c); const s = cone(0.95 - i * 0.2, 0.7, snowM, 7); s.position.y = 2.15 + i * 1.15; s.scale.set(1.18, 1, 1.18); g.add(s); }
+  for (let i = 0; i < 4; i++) {
+    const R = 1.6 - i * 0.28, H = 1.9, y0 = 1.6 + i * 1.15; const c = cone(R, H, m, 7); c.position.y = y0; g.add(c);
+    // snow cap hugs the upper half of the tier (same slope, 5% wider, polygon offset) so no white skirt pokes out underneath
+    const s = cone(R * 0.5 * 1.05, H * 0.5, pineSnow, 7); s.position.y = y0 + H * 0.25 + 0.02; g.add(s);
+  }
   g.add(P(cyl(0.25, 0.3, 1.4, mat(0x5a3a1d), 6), 0, 0.7, 0)); g.scale.setScalar(scale * rng.range(0.85, 1.15)); return g;
 }
 function candyCane(h: number, a = 0xe8283c) {
