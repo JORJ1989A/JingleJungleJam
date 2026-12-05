@@ -16,3 +16,19 @@ Verified: typecheck, 37 sim tests, production build, headless-Chrome smoke test 
 
 ## Infrastructure (100)
 100. Three.js split into its own chunk, plus new tests (pit rescue, drop-through, combos, ranks, Frosty fire, boss hitstop).
+
+# Hero visual upgrade (100) and iOS UI
+
+Heroes (details live in `src/render/heroDetail.ts`):
+- 1-3 (all heroes): eye sparkles, eyebrows, cheek blush. 4 (all heroes): smoother, higher-poly spheres.
+- Frosty 5-20: twig fingers (two hands), carrot ridges, hat buckle, holly, second scarf tail, scarf stripes, fringe, snow lumps, button shine, snow feet, frost halo, sparkles.
+- Pip the Elf 21-36: hat band, hat badge, second bell, curled toes, belt buckle, zigzag collar, scalloped hem, buttons, cuffs, freckles, earrings, hair tufts, bell glow.
+- Rudy 37-52: inner ears, extra tines, velvet tips, nostrils, chest fur, hooves, fetlocks, harness, bells, saddle blanket, back spots, fluffy tail, glowing nose.
+- Mall Santa 53-68: glasses, bridge, elastic strap, badge, mismatched buttons, price tag, sequin belt, fur cuffs, boot buckles, lanyard, mustache, bushy brows, bow-tie knot.
+- Santa Claus 69-84: buckle ring, gold buttons, hem embroidery, fur cuffs, boot fur, boot buckles, mustache, spectacles, hat star, pompom glow, sack rope, toys, golden aura.
+- Big Jolly 85-100: collar, cuffs, hem rib, buckle, suspenders, double chin, stubble, side tufts, glasses, sneaker soles, laces, knee patches, jingle pin.
+
+Some of these are very small details, and a few overlap with the shared face items. Tuning of positions was checked on one screenshot per hero only.
+
+UI: every corner is square (global rule), iOS system font stack, system blue/green/red/yellow, translucent blurred materials, hairline borders, flat buttons, iOS-style switches and sliders.
+Grade: tone curve softened so snow no longer blows out.

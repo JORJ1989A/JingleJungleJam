@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { mat, stripeTex, letterTex, sweaterTex, arrowTex, crackTex, glowTex } from './materials';
+import { detailHero } from './heroDetail';
 import type { HeroId, EnemyKind, BossKind } from '../sim/types';
 
 type G = THREE.Group;
-const sph = (r: number, m: THREE.Material, w = 24, h = 16) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, w, h), m); o.castShadow = true; return o; };
+const sph = (r: number, m: THREE.Material, w = 32, h = 22) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, w, h), m); o.castShadow = true; return o; };
 const cyl = (rt: number, rb: number, h: number, m: THREE.Material, seg = 16) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m); o.castShadow = true; return o; };
 const cone = (r: number, h: number, m: THREE.Material, seg = 16) => { const o = new THREE.Mesh(new THREE.ConeGeometry(r, h, seg), m); o.castShadow = true; return o; };
 const box = (w: number, h: number, d: number, m: THREE.Material) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.castShadow = true; return o; };
@@ -115,6 +116,7 @@ export function buildHero(id: HeroId): Rig {
       legL = limb(0.55, 0.2, jeans, 0, 0.55, 0.3, black); legR = limb(0.55, 0.2, jeans, 0, 0.55, -0.3, black); height = 2.6; break;
     }
   }
+  detailHero(id, { body, head, armL, armR, legL, legR });
   body.add(legL, legR, armL, armR);
   if (ball) { ball.visible = false; root.add(ball); }
   // Normalise to approx 1.7-2.0 collision heights

@@ -22,7 +22,7 @@ const GRADE = {
     float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
     void main(){ vec2 c=vUv-0.5; float d=dot(c,c); vec2 off=c*d*0.012; vec3 col=vec3(texture2D(tDiffuse,vUv+off).r,texture2D(tDiffuse,vUv).g,texture2D(tDiffuse,vUv-off).b);
       float l=dot(col,vec3(0.299,0.587,0.114));
-      col=min(col,vec3(1.6)); col=col/(1.0+col*0.16)*1.16; col=mix(col,col*col*(3.0-2.0*clamp(col,0.0,1.0)),0.25);
+      col=min(col,vec3(1.6)); col=col/(1.0+col*0.2)*1.0; col=mix(col,col*col*(3.0-2.0*clamp(col,0.0,1.0)),0.25);
       col=mix(col,col*vec3(0.92,0.97,1.08),smoothstep(0.5,0.0,l)*0.6);
       col=mix(col,col*vec3(1.04,1.01,0.95),smoothstep(0.45,1.0,l)*0.5);
       l=dot(col,vec3(0.299,0.587,0.114)); col=mix(vec3(l),col,1.12); col*=tint; col*=1.0-vig*smoothstep(0.1,0.6,d);
@@ -59,7 +59,7 @@ export class GameRenderer {
     const sc = this.sun.shadow.camera; sc.left = -22; sc.right = 22; sc.top = 20; sc.bottom = -16; sc.near = 1; sc.far = 80; this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.04;
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.3, 0.8, 0.8); this.composer.addPass(this.bloom);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.3, 0.8, 0.92); this.composer.addPass(this.bloom);
     this.grade = new ShaderPass(GRADE); this.composer.addPass(this.grade); this.composer.addPass(new OutputPass()); this.smaa = new SMAAPass(); this.composer.addPass(this.smaa);
     for (const id of ['frosty', 'elf', 'reindeer', 'mallsanta', 'realsanta', 'fatman'] as HeroId[]) { const r = M.buildHero(id); M.initRigMats(r); r.root.visible = false; this.rigs.set(id, r); this.dyn.add(r.root); }
     this.setTheme('forest'); this.resize();
