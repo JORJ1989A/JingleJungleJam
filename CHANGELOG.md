@@ -39,3 +39,10 @@ Grade: tone curve softened so snow no longer blows out.
 - World map screen: per-world icon, colour and cleared progress bar; panels fit their content so the scene shows through.
 - Auto-lower graphics now steps down one mode at a time. Existing saves move to Ultra once.
 - Not verified: frame rate on real hardware (headless Chrome uses a software renderer), so Ultra and Supercomputer may be heavy on weaker machines.
+
+# Mobile mode
+- On-screen controller (sliding D-pad, Jump, Roll, Special, Swap, Pause) shown automatically on phones and tablets; Settings has Touch controls: Auto / Always on / Off.
+- Multi-touch safe (move and jump together), light haptic tap where supported, no page scroll, bounce or zoom under the controls.
+- iPhone details: viewport-fit cover with notch safe areas, add-to-home-screen fullscreen meta tags, audio unlocks on first touch, "rotate your phone" screen in portrait.
+- Phone layout: world map scrolls sideways with snap, compact HUD and buttons on short screens, 44px+ tap targets, touch-friendly hints. First run on a touch device starts on Medium graphics.
+- Tested in an emulated iPhone 14 (landscape, touch events) in headless Chrome: move, jump, pause and rotate screen. Not tested on a physical iPhone, Safari audio, or real-device frame rate.

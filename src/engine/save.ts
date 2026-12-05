@@ -11,7 +11,7 @@ export const DEFAULT_KEYS: Record<Action, string[]> = {
 export interface LevelResult { ornaments: number; letters: number; time: number; candy: number; secrets: number; perfect: boolean; rank?: string; }
 export interface SaveData {
   version: 1; unlocked: number; results: Record<string, LevelResult>; lead: HeroId; partner: HeroId;
-  settings: { quality: 'potato' | 'low' | 'medium' | 'high' | 'ultra' | 'super'; gfx?: number; music: number; sfx: number; keys: Record<Action, string[]>; shake: boolean; reduceFlash: boolean; showFps: boolean; zoom: number; autoQuality: boolean };
+  settings: { quality: 'potato' | 'low' | 'medium' | 'high' | 'ultra' | 'super'; gfx?: number; touch?: 'auto' | 'on' | 'off'; mobileInit?: boolean; music: number; sfx: number; keys: Record<Action, string[]>; shake: boolean; reduceFlash: boolean; showFps: boolean; zoom: number; autoQuality: boolean };
   heroesSeen: boolean;
 }
 

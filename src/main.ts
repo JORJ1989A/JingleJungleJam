@@ -4,6 +4,7 @@ import { AudioEngine } from './engine/audio';
 import { loadSave, writeSave, defaultSave, DEFAULT_KEYS } from './engine/save';
 import type { SaveData, Action } from './engine/save';
 import { UI } from './ui/ui';
+import { TouchControls, isTouchDevice } from './ui/touch';
 import { Game } from './sim/game';
 import { LEVELS, WORLDS } from './sim/levels';
 import { HEROES } from './sim/heroes';
@@ -15,9 +16,12 @@ type State = 'title' | 'heroes' | 'map' | 'play' | 'pause' | 'results' | 'gameov
 class App {
   save: SaveData = loadSave(); input = new Input(); audio = new AudioEngine(); renderer: GameRenderer; ui: UI;
   state: State = 'title'; game: Game | null = null; levelIdx = 0; acc = 0; last = performance.now(); pending: InputState = emptyInput(); endTimer = 0; settingsBack: () => void = () => this.toTitle();
+  touchUI: TouchControls; isTouch = isTouchDevice();
   hoverWorld = 0; overTimer = 0; fpsAcc = 0; fpsN = 0; fps = 60; lowT = 0; stepT = 0; hbT = 0; overlay = document.getElementById('overlay'); muted = false; toastT = 0;
 
   constructor() {
+    if (this.isTouch && !this.save.settings.mobileInit) { this.save.settings.quality = 'medium'; this.save.settings.mobileInit = true; writeSave(this.save); } // phones start on Medium for a steady frame rate
+    document.body.classList.toggle('touch', this.isTouch);
     const canvas = document.getElementById('game') as HTMLCanvasElement;
     this.renderer = new GameRenderer(canvas); this.renderer.setQuality(this.save.settings.quality); this.applySettings();
     this.input.keys = this.save.settings.keys; this.audio.setVolumes(this.save.settings.music, this.save.settings.sfx);
@@ -31,16 +35,18 @@ class App {
       setToggle: (k, v) => { this.save.settings[k] = v; writeSave(this.save); this.applySettings(); },
       setZoom: z => { this.save.settings.zoom = z; writeSave(this.save); this.applySettings(); },
       fullscreen: () => this.toggleFullscreen(),
+      setTouch: m => { this.save.settings.touch = m; writeSave(this.save); },
       setQuality: q => { this.save.settings.quality = q; this.renderer.setQuality(q); writeSave(this.save); },
       setVolume: (m, s) => { this.save.settings.music = m; this.save.settings.sfx = s; this.audio.setVolumes(m, s); writeSave(this.save); },
       rebind: (a: Action, done) => { this.input.rebinding = code => { this.save.settings.keys[a] = [code, ...this.save.settings.keys[a].filter(c => c !== code).slice(0, 1)]; this.input.keys = this.save.settings.keys; writeSave(this.save); done(); }; },
       resetSave: () => { this.save = defaultSave(); this.input.keys = this.save.settings.keys; this.ui.save = this.save; writeSave(this.save); this.audio.setVolumes(this.save.settings.music, this.save.settings.sfx); this.renderer.setQuality(this.save.settings.quality); this.applySettings(); },
       resetKeys: () => { this.save.settings.keys = JSON.parse(JSON.stringify(DEFAULT_KEYS)); this.input.keys = this.save.settings.keys; writeSave(this.save); },
     }, this.save);
+    this.touchUI = new TouchControls(this.input, document.body);
     const unlock = () => { this.audio.init(); };
     window.addEventListener('blur', () => { if (this.state === 'play') this.pause(); });
     window.addEventListener('keydown', e => this.hotkey(e));
-    window.addEventListener('pointerdown', unlock); window.addEventListener('keydown', unlock);
+    window.addEventListener('pointerdown', unlock); window.addEventListener('touchend', unlock); window.addEventListener('keydown', unlock);
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.state === 'play') this.pause(); });
     this.toTitle(); document.getElementById('loading')?.classList.add('done'); setTimeout(() => document.getElementById('loading')?.remove(), 900);
     requestAnimationFrame(t => this.loop(t));
@@ -112,6 +118,7 @@ class App {
         if (this.lowT >= 4) { this.lowT = 0; const q = QUALITY_ORDER[Math.max(0, QUALITY_ORDER.indexOf(this.save.settings.quality) - 1)]; this.save.settings.quality = q; this.renderer.setQuality(q); writeSave(this.save); if (this.ui.hud) { this.ui.hud.toast.textContent = `Lowered graphics to ${q} for smoother play`; this.ui.hud.toast.classList.add('show'); setTimeout(() => this.ui.hud?.toast.classList.remove('show'), 2500); } }
       }
     }
+    const tm = this.save.settings.touch ?? 'auto'; this.touchUI.setVisible(this.state === 'play' && (tm === 'on' || (tm === 'auto' && this.isTouch)));
     const inp = this.input.frame();
     if (this.input.pausePressed) { if (this.state === 'play') this.pause(); else if (this.state === 'pause') this.resume(); }
     if (this.state === 'play' && this.game) {

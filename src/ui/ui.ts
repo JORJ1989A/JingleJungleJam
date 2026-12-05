@@ -12,7 +12,7 @@ const keyName = (c: string) => c.replace('Key', '').replace('Arrow', '↔').repl
 export interface UIHandlers {
   play(): void; heroes(): void; settings(): void; title(): void; map(): void; startLevel(i: number): void; resume(): void; restart(): void; quit(): void;
   nextLevel(): void; pickLead(h: HeroId): void; pickPartner(h: HeroId): void; previewHero(h: HeroId): void; hoverWorld(w: number): void; sfx(n: string): void;
-  setQuality(q: 'potato' | 'low' | 'medium' | 'high' | 'ultra' | 'super'): void; setToggle(k: 'shake' | 'reduceFlash' | 'showFps' | 'autoQuality', v: boolean): void; setZoom(z: number): void; fullscreen(): void; setVolume(m: number, s: number): void; rebind(a: Action, done: () => void): void; resetSave(): void; resetKeys(): void;
+  setQuality(q: 'potato' | 'low' | 'medium' | 'high' | 'ultra' | 'super'): void; setToggle(k: 'shake' | 'reduceFlash' | 'showFps' | 'autoQuality', v: boolean): void; setZoom(z: number): void; fullscreen(): void; setTouch(m: 'auto' | 'on' | 'off'): void; setVolume(m: number, s: number): void; rebind(a: Action, done: () => void): void; resetSave(): void; resetKeys(): void;
 }
 
 export class UI {
@@ -60,7 +60,7 @@ export class UI {
     const worlds = $('<div class="worlds"></div>');
     for (const w of WORLDS) {
       const ids = LEVELS.filter(l => l.world === w.id); const cleared = ids.filter(l => this.save.results[l.id]).length; const accent = ['#30d158', '#64d2ff', '#ff9f0a', '#ff375f', '#bf5af2'][w.id % 5];
-      const col = $(`<div class="panel world" style="--acc:${accent}"><div class="wicon">${['🌲', '🧊', '🍪', '🛍️', '⚙️'][w.id % 5]}</div><h3>${w.id + 1}. ${w.name}</h3><p>${w.blurb}</p><div class="wprog"><i style="width:${Math.round(cleared / ids.length * 100)}%"></i></div><div class="wcount">${cleared}/${ids.length} cleared</div></div>`); col.onmouseenter = () => this.h.hoverWorld(w.id);
+      const col = $(`<div class="panel world" style="--acc:${accent}"><div class="wicon">${['🌲', '🧊', '🍪', '🛍️', '⚙️'][w.id % 5]}</div><h3>${w.id + 1}. ${w.name}</h3><p>${w.blurb}</p><div class="wprog"><i style="width:${Math.round(cleared / ids.length * 100)}%"></i></div><div class="wcount">${cleared}/${ids.length} cleared</div></div>`); col.onpointerenter = () => this.h.hoverWorld(w.id);
       LEVELS.forEach((l, i) => { if (l.world !== w.id) return; const r = this.save.results[l.id]; const locked = i > this.save.unlocked;
         const b = $<HTMLButtonElement>(`<button class="lvl ${l.mode === 'boss' ? 'boss' : ''} ${r ? 'done' : ''} ${i === nextIdx ? 'next' : ''}" ${locked ? 'disabled' : ''}><div class="ln">${l.mode === 'boss' ? '👑 ' : ''}${l.name}</div><div class="ls">${locked ? '🔒 Locked' : r ? (l.mode === 'boss' ? `Defeated · ${fmt(r.time)}` : `${'●'.repeat(r.ornaments)}${'○'.repeat(Math.max(0, 3 - r.ornaments))} · ${r.letters}/5 · ${fmt(r.time)}`) + (r.perfect ? ' ⭐' : '') + (r.rank ? ` · <b style="color:var(--gold)">${r.rank}</b>` : '') : l.mode === 'autorun' ? 'Auto-run!' : l.mode === 'chase' ? 'Chase!' : l.mode === 'boss' ? 'Boss fight' : 'New'}</div></button>`);
         b.title = l.blurb; b.onmouseenter = () => this.h.sfx('ui'); b.onclick = () => { this.h.sfx('uiOk'); this.h.startLevel(i); }; col.appendChild(b); });
@@ -87,7 +87,7 @@ export class UI {
     h.orn.innerHTML = g.level.ornamentCount ? Array.from({ length: g.level.ornamentCount }, (_, i) => `<i class="${i < g.ornaments.size ? 'on' : ''}"></i>`).join('') + ' ornaments' : '';
     h.orn.style.display = g.level.ornamentCount ? '' : 'none'; h.letters.style.display = g.level.boss ? 'none' : '';
     h.time.textContent = fmt(g.levelTime); h.hero.innerHTML = `${HEROES[p.hero].name}${p.partner !== p.hero ? ` <small style="opacity:.7">⇄ ${HEROES[p.partner].name} [Tab]</small>` : ''}`;
-    h.toast.textContent = g.toastMsg; h.toast.classList.toggle('on', g.toastT > 0);
+    h.toast.textContent = document.body.classList.contains('touch') ? g.toastMsg.replace('Press Space to jump', 'Tap JUMP').replace(/Hold [→←] to run\./, 'Hold the pad to run.') : g.toastMsg; h.toast.classList.toggle('on', g.toastT > 0);
     h.chase.classList.toggle('hidden', !g.level.chase || g.chaseDelay > 0 || p.mode === 'dead'); if (g.level.chase) h.chase.textContent = `⚠ RUN! ${Math.max(0, Math.round(g.chaseGap))} m behind ⚠`;
     if (g.boss) { h.boss.classList.remove('hidden'); h.bossN.textContent = g.boss.name; h.bossF.style.width = `${Math.max(0, g.boss.hp / g.boss.maxHp) * 100}%`; if (g.boss.state === 'stunned') h.bossN.textContent = `${g.boss.name} — DIZZY! Hit it!`; } else h.boss.classList.add('hidden');
     h.sp.textContent = `Special [C]: ${HEROES[p.hero].special}`;
@@ -121,6 +121,7 @@ export class UI {
   settings(back: () => void) {
     const st = this.save.settings; const s = $('<div class="screen center overlay"><div class="panel scroll" style="min-width:min(92vw,560px)"><h2>Settings</h2></div></div>'); const p = s.firstElementChild as HTMLElement;
     const q = $(`<div class="range"><span>Graphics quality</span><select><option value="potato">Potato (bare minimum)</option><option value="low">Low (no post-processing)</option><option value="medium">Medium</option><option value="high">High (3x map detail)</option><option value="ultra">Ultra (10x map detail)</option><option value="super">Supercomputer (20x map detail)</option></select></div>`); const sel = q.querySelector('select')!; sel.value = st.quality; sel.onchange = () => this.h.setQuality(sel.value as 'potato' | 'low' | 'medium' | 'high' | 'ultra' | 'super'); p.appendChild(q);
+    { const d = $(`<div class="range"><span>Touch controls</span><select><option value="auto">Auto (phones and tablets)</option><option value="on">Always on</option><option value="off">Off</option></select></div>`); const ts = d.querySelector('select')!; ts.value = st.touch ?? 'auto'; ts.onchange = () => this.h.setTouch(ts.value as 'auto' | 'on' | 'off'); p.appendChild(d); }
     const sl = (label: string, val: number, fn: (v: number) => void) => { const d = $(`<div class="range"><span>${label}</span><input type="range" min="0" max="1" step="0.05" value="${val}"></div>`); d.querySelector('input')!.oninput = e => fn(Number((e.target as HTMLInputElement).value)); p.appendChild(d); };
     const tg = (label: string, val: boolean, fn: (v: boolean) => void) => { const d = $(`<div class="range"><span>${label}</span><input type="checkbox" ${val ? 'checked' : ''} style="width:22px;height:22px;accent-color:#ffd23f"></div>`); d.querySelector('input')!.onchange = e => fn((e.target as HTMLInputElement).checked); p.appendChild(d); };
     tg('Screen shake', st.shake, v => this.h.setToggle('shake', v)); tg('Reduce flashing effects', st.reduceFlash, v => this.h.setToggle('reduceFlash', v)); tg('Show FPS counter (F3)', st.showFps, v => this.h.setToggle('showFps', v)); tg('Auto-lower graphics if slow', st.autoQuality, v => this.h.setToggle('autoQuality', v));

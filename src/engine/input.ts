@@ -10,6 +10,10 @@ export class Input {
   private pressedKeys = new Set<string>();
   private padPrev: Record<string, boolean> = {};
   private padNow: Record<string, boolean> = {};
+  /** Virtual controller state, written by the on-screen touch controls. */
+  touch = { left: false, right: false, up: false, down: false, jump: false };
+  private touchEdges = new Set<string>();
+  touchPress(a: string) { this.touchEdges.add(a); }
   onAnyKey: ((code: string) => void) | null = null;
   rebinding: ((code: string) => void) | null = null;
 
@@ -46,12 +50,13 @@ export class Input {
   frame(): InputState {
     this.pollPad();
     const s = emptyInput();
-    s.left = this.k('left') || this.pad('left'); s.right = this.k('right') || this.pad('right');
-    s.up = this.k('up') || this.pad('up'); s.down = this.k('down') || this.pad('down');
-    s.jump = this.k('jump') || this.pad('jump'); s.jumpPressed = this.kp('jump') || this.padp('jump');
-    s.rollPressed = this.kp('roll') || this.padp('roll'); s.specialPressed = this.kp('special') || this.padp('special');
-    s.swapPressed = this.kp('swap') || this.padp('swap'); s.downPressed = this.kp('down') || this.padp('down');
-    this.pausePressed = this.kp('pause') || this.padp('pause');
+    const t = this.touch, te = this.touchEdges;
+    s.left = this.k('left') || this.pad('left') || t.left; s.right = this.k('right') || this.pad('right') || t.right;
+    s.up = this.k('up') || this.pad('up') || t.up; s.down = this.k('down') || this.pad('down') || t.down;
+    s.jump = this.k('jump') || this.pad('jump') || t.jump; s.jumpPressed = this.kp('jump') || this.padp('jump') || te.has('jump');
+    s.rollPressed = this.kp('roll') || this.padp('roll') || te.has('roll'); s.specialPressed = this.kp('special') || this.padp('special') || te.has('special');
+    s.swapPressed = this.kp('swap') || this.padp('swap') || te.has('swap'); s.downPressed = this.kp('down') || this.padp('down') || te.has('down');
+    this.pausePressed = this.kp('pause') || this.padp('pause') || te.has('pause'); te.clear();
     this.pressedKeys.clear();
     return s;
   }
