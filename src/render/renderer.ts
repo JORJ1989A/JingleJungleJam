@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -15,11 +16,17 @@ import type { Game, Proj } from '../sim/game';
 import type { Level, Platform, SimEvent, HeroId, ThemeId, EnemyKind } from '../sim/types';
 
 const GRADE = {
-  uniforms: { tDiffuse: { value: null as THREE.Texture | null }, vig: { value: 0.55 }, tint: { value: new THREE.Color(1, 1, 1) }, flash: { value: 0 } },
+  uniforms: { tDiffuse: { value: null as THREE.Texture | null }, vig: { value: 0.55 }, tint: { value: new THREE.Color(1, 1, 1) }, flash: { value: 0 }, time: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float vig; uniform vec3 tint; uniform float flash; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float vig; uniform vec3 tint; uniform float flash; uniform float time; varying vec2 vUv;
+    float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
     void main(){ vec2 c=vUv-0.5; float d=dot(c,c); vec2 off=c*d*0.012; vec3 col=vec3(texture2D(tDiffuse,vUv+off).r,texture2D(tDiffuse,vUv).g,texture2D(tDiffuse,vUv-off).b);
-      col=(col-0.5)*1.07+0.5; float l=dot(col,vec3(0.299,0.587,0.114)); col=mix(vec3(l),col,1.12); col*=tint; col*=1.0-vig*smoothstep(0.12,0.62,d); col+=flash;
+      float l=dot(col,vec3(0.299,0.587,0.114));
+      col=min(col,vec3(1.6)); col=col/(1.0+col*0.16)*1.16; col=mix(col,col*col*(3.0-2.0*clamp(col,0.0,1.0)),0.25);
+      col=mix(col,col*vec3(0.92,0.97,1.08),smoothstep(0.5,0.0,l)*0.6);
+      col=mix(col,col*vec3(1.04,1.01,0.95),smoothstep(0.45,1.0,l)*0.5);
+      l=dot(col,vec3(0.299,0.587,0.114)); col=mix(vec3(l),col,1.12); col*=tint; col*=1.0-vig*smoothstep(0.1,0.6,d);
+      col+=(hash(vUv*vec2(1920.0,1080.0)+fract(time))-0.5)*0.018; col+=flash;
       gl_FragColor=vec4(col,1.0); }`,
 };
 
@@ -29,7 +36,7 @@ const D = 5; // platform z-depth
 export type Quality = 'high' | 'medium' | 'low';
 
 export class GameRenderer {
-  renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera: THREE.PerspectiveCamera; composer: EffectComposer; bloom: UnrealBloomPass; grade: ShaderPass;
+  renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera: THREE.PerspectiveCamera; composer: EffectComposer; bloom: UnrealBloomPass; grade: ShaderPass; smaa: SMAAPass;
   hemi = new THREE.HemisphereLight(); sun = new THREE.DirectionalLight(); quality: Quality = 'high';
   levelGroup = new THREE.Group(); decor = new THREE.Group(); dyn = new THREE.Group();
   particles = new Particles(1400, false); sparkles = new Particles(900, true); ambient = new Ambient(900); rings = new Rings();
@@ -52,8 +59,8 @@ export class GameRenderer {
     const sc = this.sun.shadow.camera; sc.left = -22; sc.right = 22; sc.top = 20; sc.bottom = -16; sc.near = 1; sc.far = 80; this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.04;
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.3, 0.7, 0.85); this.composer.addPass(this.bloom);
-    this.grade = new ShaderPass(GRADE); this.composer.addPass(this.grade); this.composer.addPass(new OutputPass());
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.3, 0.8, 0.8); this.composer.addPass(this.bloom);
+    this.grade = new ShaderPass(GRADE); this.composer.addPass(this.grade); this.composer.addPass(new OutputPass()); this.smaa = new SMAAPass(); this.composer.addPass(this.smaa);
     for (const id of ['frosty', 'elf', 'reindeer', 'mallsanta', 'realsanta', 'fatman'] as HeroId[]) { const r = M.buildHero(id); M.initRigMats(r); r.root.visible = false; this.rigs.set(id, r); this.dyn.add(r.root); }
     this.setTheme('forest'); this.resize();
     window.addEventListener('resize', () => this.resize());
@@ -62,7 +69,7 @@ export class GameRenderer {
   setQuality(q: Quality) {
     this.quality = q; this.renderer.shadowMap.enabled = q !== 'low'; this.sun.castShadow = q !== 'low';
     this.sun.shadow.mapSize.set(q === 'high' ? 2048 : 1024, q === 'high' ? 2048 : 1024); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null;
-    this.bloom.enabled = q !== 'low'; this.resize();
+    this.bloom.enabled = q !== 'low'; this.smaa.enabled = q === 'high'; this.resize();
     this.ambient.mesh.geometry.setDrawRange(0, q === 'low' ? 200 : this.theme.particle.count);
   }
   resize() {
@@ -246,7 +253,7 @@ export class GameRenderer {
     for (const f of this.animated) f(t);
     for (const bt of this.beltTex) { bt.offset.x -= (bt.userData.belt ?? 0) * dt * 0.12; }
     this.particles.update(dt); this.sparkles.update(dt); this.rings.update(dt); this.flash = Math.max(0, this.flash - dt * 2);
-    this.grade.uniforms.flash.value = this.reduceFlash ? 0 : this.flash * 0.08; this.hurtT = Math.max(0, this.hurtT - dt); { const h = this.hurtT; (this.grade.uniforms.tint.value as THREE.Color).setRGB(1, 1 - h * 0.45, 1 - h * 0.5); }
+    this.grade.uniforms.time.value = this.time % 10; this.grade.uniforms.flash.value = this.reduceFlash ? 0 : this.flash * 0.08; this.hurtT = Math.max(0, this.hurtT - dt); { const h = this.hurtT; (this.grade.uniforms.tint.value as THREE.Color).setRGB(1, 1 - h * 0.45, 1 - h * 0.5); }
     if (this.abyssMat) this.abyssMat.emissiveIntensity = 0.2 + Math.sin(t * 1.3) * 0.08;
     if (this.mode === 'game' && game) this.syncGame(game, dt);
     else if (this.mode === 'backdrop') this.syncBackdrop(dt);
