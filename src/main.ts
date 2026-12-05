@@ -17,7 +17,7 @@ class App {
   save: SaveData = loadSave(); input = new Input(); audio = new AudioEngine(); renderer: GameRenderer; ui: UI;
   state: State = 'title'; game: Game | null = null; levelIdx = 0; acc = 0; last = performance.now(); pending: InputState = emptyInput(); endTimer = 0; settingsBack: () => void = () => this.toTitle();
   touchUI: TouchControls; isTouch = isTouchDevice();
-  hoverWorld = 0; overTimer = 0; fpsAcc = 0; fpsN = 0; fps = 60; lastDraw = 0; baseIntensity = 0.4; lowT = 0; stepT = 0; hbT = 0; overlay = document.getElementById('overlay'); muted = false; toastT = 0;
+  hoverWorld = 0; hintN = 0; overTimer = 0; fpsAcc = 0; fpsN = 0; fps = 60; lastDraw = 0; baseIntensity = 0.4; lowT = 0; stepT = 0; hbT = 0; overlay = document.getElementById('overlay'); muted = false; toastT = 0;
 
   constructor() {
     if (this.isTouch && !this.save.settings.mobileInit) { this.save.settings.quality = 'medium'; this.save.settings.mobileInit = true; writeSave(this.save); } // phones start on Medium for a steady frame rate
@@ -32,7 +32,7 @@ class App {
       pickLead: h => { this.save.lead = h; writeSave(this.save); this.renderer.setBackdropHero(h); }, pickPartner: h => { this.save.partner = h; writeSave(this.save); },
       previewHero: h => this.renderer.setBackdropHero(h), hoverWorld: w => { if (w !== this.hoverWorld && this.state === 'map') { this.hoverWorld = w; this.renderer.showBackdrop(WORLDS[w].theme, this.save.lead); } },
       sfx: n => { this.audio.init(); this.audio.sfx(n); },
-      setToggle: (k, v) => { this.save.settings[k] = v; writeSave(this.save); this.applySettings(); },
+      persist: () => writeSave(this.save), setToggle: (k, v) => { this.save.settings[k] = v; writeSave(this.save); this.applySettings(); },
       setZoom: z => { this.save.settings.zoom = z; writeSave(this.save); this.applySettings(); },
       fullscreen: () => this.toggleFullscreen(),
       setOpt: (k, v) => { (this.save.settings as unknown as Record<string, unknown>)[k] = v; writeSave(this.save); this.applySettings(); },
@@ -85,7 +85,11 @@ class App {
     this.ui.settings(back);
   }
   private startLevel(i: number) {
-    this.audio.init(); this.levelIdx = i; const def = LEVELS[i]; const dif = this.save.settings.difficulty ?? 'normal'; this.game = new Game(def, this.save.lead, this.save.partner, dif === 'relaxed' ? 9 : dif === 'hard' ? 3 : 5, { maxHp: dif === 'relaxed' ? 5 : dif === 'hard' ? 2 : 3, infinite: !!this.save.settings.practice });
+    this.audio.init(); this.levelIdx = i; const def = LEVELS[i]; const dif = this.save.settings.difficulty ?? 'normal'; const firstTimer = dif === 'normal' && Object.keys(this.save.results).length === 0 && def.world < 2, cleared = !!this.save.results[def.id];
+    const assist = dif !== 'relaxed' && !cleared && (this.save.deathLog?.[def.id]?.length ?? 0) >= 6;
+    this.game = new Game(def, this.save.lead, this.save.partner, (dif === 'relaxed' ? 9 : dif === 'hard' ? 3 : 5) + (firstTimer ? 2 : 0), { maxHp: (dif === 'relaxed' ? 5 : dif === 'hard' ? 2 : 3) + (firstTimer ? 1 : 0) + (assist ? 1 : 0), infinite: !!this.save.settings.practice });
+    this.game.seenHints = new Set(this.save.seenHints ?? []); this.hintN = this.game.seenHints.size;
+    if (assist) this.game.toast('Assist: +1 heart on this level, since it has been tough.'); else if (firstTimer) this.game.toast('Welcome! You get an extra heart in the first two worlds.');
     const st = (this.save.stats ??= {}); for (const h of [this.save.lead]) (st[h] ??= { plays: 0, clears: 0 }).plays++;
     this.renderer.loadLevel(this.game.level, this.save.lead, this.save.partner); this.state = 'play'; this.acc = 0; this.last = performance.now(); this.pending = emptyInput(); this.endTimer = 0;
     this.ui.clear(); this.ui.buildHud(); this.ui.cache = ''; this.ui.banner(`World ${def.world + 1} · ${WORLDS[def.world].name}`, def.name, def.mode === 'boss' ? 'Defeat the boss!' : def.mode === 'chase' ? 'Outrun it!' : 'Find 3 golden ornaments · spell MERRY');
@@ -133,6 +137,7 @@ class App {
       this.mergeInput(inp); this.acc += dt; const g = this.game; let steps = 0;
       while (this.acc >= 1 / 60 && steps < 5) { g.step(1 / 60, this.pending); this.clearEdges(); this.acc -= 1 / 60; steps++; this.consume(g); }
       if (steps === 5) this.acc = 0;
+      if (g.seenHints.size !== this.hintN) { this.hintN = g.seenHints.size; this.save.seenHints = [...g.seenHints]; writeSave(this.save); }
       this.ui.updateHud(g); this.ambientLoops(g, dt);
       if (g.state === 'complete') { this.endTimer += dt; if (this.endTimer > 1.8) this.finishLevel(); }
       else if (g.state === 'gameover') { this.endTimer += dt; if (this.endTimer > 1.2) { this.state = 'gameover'; this.ui.hideHud(); this.ui.gameOver(); } }
@@ -159,6 +164,7 @@ class App {
     const ev = g.drain(); if (!ev.length) return; this.renderer.handleEvents(ev, g);
     for (const e of ev) {
       if (e.t === 'hurt' && this.save.settings.haptics !== false) this.rumble();
+      if (e.t === 'die') { const id = LEVELS[this.levelIdx].id, log = ((this.save.deathLog ??= {})[id] ??= []); log.push(Math.round(e.x)); if (log.length > 40) log.shift(); writeSave(this.save); }
       switch (e.t) {
         case 'jump': this.audio.sfx(e.n ? 'doublejump' : 'jump'); break;
         case 'toast': case 'snowtrail': case 'secret': case 'bonk': case 'respawn': if (e.t === 'respawn') this.audio.sfx('respawn'); break;

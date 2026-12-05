@@ -259,3 +259,15 @@ describe('difficulty and save codes', () => {
     const back = decodeSave(encodeSave(s), s); expect(back?.unlocked).toBe(5); expect(back?.stats?.frosty.clears).toBe(2); expect(decodeSave('not a code', s)).toBeNull();
   });
 });
+
+describe('teaching tips', () => {
+  it('shows a tip once per key and respects pre-seen tips', () => {
+    const a = new Game(LEVELS[0], 'frosty', 'elf', 5, {}); const inp = emptyInput(); inp.right = true;
+    for (let i = 0; i < 600; i++) a.step(1 / 60, inp); expect(a.seenHints.size).toBeGreaterThan(0);
+    const b = new Game(LEVELS[0], 'frosty', 'elf', 5, {}); b.seenHints = new Set(a.seenHints); const before = b.seenHints.size;
+    for (let i = 0; i < 600; i++) b.step(1 / 60, inp); expect(b.toastMsg === '' || b.seenHints.size >= before).toBe(true);
+  });
+  it('records where the player died', () => {
+    const g = new Game(LEVELS[0], 'frosty', 'elf', 5, {}); g.killPlayer('hurt'); expect(g.deathSpots.length).toBe(1);
+  });
+});

@@ -14,6 +14,9 @@ export interface SaveData {
   settings: { quality: 'potato' | 'low' | 'medium' | 'high' | 'ultra' | 'super'; gfx?: number; touch?: 'auto' | 'on' | 'off'; mobileInit?: boolean; music: number; sfx: number; keys: Record<Action, string[]>; shake: boolean; reduceFlash: boolean; showFps: boolean; zoom: number; autoQuality: boolean; difficulty?: 'relaxed' | 'normal' | 'hard'; practice?: boolean; textSize?: number; fpsCap?: 0 | 30; haptics?: boolean };
   stats?: Record<string, { plays: number; clears: number }>;
   heroesSeen: boolean;
+  /** Tutorial tips already shown (never repeated). */ seenHints?: string[];
+  /** Where the player died per level (rounded x), newest last, capped. */ deathLog?: Record<string, number[]>;
+  welcomed?: boolean;
 }
 
 const KEY = 'jingle-jungle-jam-save-v1';

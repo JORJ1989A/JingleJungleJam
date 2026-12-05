@@ -7,17 +7,18 @@ import type { Game } from '../sim/game';
 
 const $ = <T extends HTMLElement>(html: string): T => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild as T; };
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-const keyName = (c: string) => c.replace('Key', '').replace('Arrow', '↔').replace('Digit', '').replace('Left', 'L ').replace('Right', 'R ');
+const KEYS: Record<string, string> = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Ctrl', ControlRight: 'Ctrl', Escape: 'Esc', Enter: 'Enter', Tab: 'Tab' };
+const keyName = (c: string) => KEYS[c] ?? c.replace('Key', '').replace('Digit', '');
 
 export interface UIHandlers {
   play(): void; heroes(): void; settings(): void; title(): void; map(): void; startLevel(i: number): void; resume(): void; restart(): void; quit(): void;
   nextLevel(): void; pickLead(h: HeroId): void; pickPartner(h: HeroId): void; previewHero(h: HeroId): void; hoverWorld(w: number): void; sfx(n: string): void;
-  setQuality(q: 'potato' | 'low' | 'medium' | 'high' | 'ultra' | 'super'): void; setToggle(k: 'shake' | 'reduceFlash' | 'showFps' | 'autoQuality', v: boolean): void; setZoom(z: number): void; fullscreen(): void; setOpt(k: 'difficulty' | 'practice' | 'textSize' | 'fpsCap' | 'haptics', v: unknown): void; exportSave(): string; importSave(code: string): boolean; setTouch(m: 'auto' | 'on' | 'off'): void; setVolume(m: number, s: number): void; rebind(a: Action, done: () => void): void; resetSave(): void; resetKeys(): void;
+  persist(): void; setQuality(q: 'potato' | 'low' | 'medium' | 'high' | 'ultra' | 'super'): void; setToggle(k: 'shake' | 'reduceFlash' | 'showFps' | 'autoQuality', v: boolean): void; setZoom(z: number): void; fullscreen(): void; setOpt(k: 'difficulty' | 'practice' | 'textSize' | 'fpsCap' | 'haptics', v: unknown): void; exportSave(): string; importSave(code: string): boolean; setTouch(m: 'auto' | 'on' | 'off'): void; setVolume(m: number, s: number): void; rebind(a: Action, done: () => void): void; resetSave(): void; resetKeys(): void;
 }
 
 export class UI {
   root = document.getElementById('ui')!; hudEl = document.getElementById('hud')!;
-  hud: { hearts: HTMLElement; candy: HTMLElement; lives: HTMLElement; letters: HTMLElement; orn: HTMLElement; time: HTMLElement; hero: HTMLElement; toast: HTMLElement; boss: HTMLElement; bossN: HTMLElement; bossF: HTMLElement; chase: HTMLElement; sp: HTMLElement } | null = null;
+  hud: { hearts: HTMLElement; candy: HTMLElement; lives: HTMLElement; letters: HTMLElement; orn: HTMLElement; time: HTMLElement; hero: HTMLElement; toast: HTMLElement; boss: HTMLElement; bossN: HTMLElement; bossF: HTMLElement; chase: HTMLElement; sp: HTMLElement; goal: HTMLElement } | null = null;
   toastT = 0; cache = ''; prevLetters: boolean[] = [false, false, false, false, false];
   constructor(public h: UIHandlers, public save: SaveData) {}
 
@@ -27,7 +28,7 @@ export class UI {
 
   title() {
     const s = $(`<div class="screen center"><div class="title-logo">Jingle<br><span>Jungle</span> Jam</div><div class="tag">A snowman, an elf, a reindeer and three very different Santas race to rescue the Golden Sleigh Bell.</div></div>`);
-    const row = $('<div></div>'); const started = this.save.unlocked > 0 || Object.keys(this.save.results).length > 0; row.append(this.btn(started ? '▶ Continue' : '▶ Play', 'gold', () => this.h.map()), this.btn('Heroes', 'green', () => this.h.heroes()), this.btn('Settings', 'ghost', () => this.h.settings()));
+    const row = $('<div></div>'); const started = this.save.unlocked > 0 || Object.keys(this.save.results).length > 0; row.append(this.btn(started ? '▶ Continue' : '▶ Play', 'gold', () => { if (!this.save.welcomed) { this.save.welcomed = true; this.h.persist(); this.help(() => this.h.map()); } else this.h.map(); }), this.btn('Heroes', 'green', () => this.h.heroes()), this.btn('How to play', 'ghost', () => this.help(() => this.h.title())), this.btn('Settings', 'ghost', () => this.h.settings()));
     s.appendChild(row); s.appendChild($('<div class="help" style="position:static;margin-top:3vh">Arrows/WASD move · Space jump · Shift roll · C special · ↓ in air = ground pound · Tab swap partner · Esc pause · Gamepad supported</div>'));
     this.show(s);
   }
@@ -76,21 +77,22 @@ export class UI {
 
   buildHud() {
     this.hudEl.classList.remove('hidden'); this.hudEl.innerHTML = `<div class="hud"><div class="tl"><div class="pill"><span class="heart" data-k="hearts"></span></div><div class="pill">🍬 <span data-k="candy">0</span> &nbsp;♥ ×<span data-k="lives">5</span></div><div class="pill letters" data-k="letters"></div><div class="pill orn" data-k="orn"></div></div>
-      <div class="tr"><div class="pill" data-k="time">0:00</div><div class="pill" data-k="hero"></div></div><div class="toast" data-k="toast"></div><div class="chase hidden" data-k="chase">⚠ RUN! ⚠</div>
+      <div class="tr"><div class="pill" data-k="goal"></div><div class="pill" data-k="time">0:00</div><div class="pill" data-k="hero"></div></div><div class="toast" data-k="toast"></div><div class="chase hidden" data-k="chase">⚠ RUN! ⚠</div>
       <div class="bossbar hidden" data-k="boss"><div class="bn" data-k="bossN"></div><div class="bb"><div class="bf" data-k="bossF" style="width:100%"></div></div></div><div class="help" data-k="sp"></div></div>`;
     const q = (k: string) => this.hudEl.querySelector<HTMLElement>(`[data-k="${k}"]`)!;
-    this.hud = { hearts: q('hearts'), candy: q('candy'), lives: q('lives'), letters: q('letters'), orn: q('orn'), time: q('time'), hero: q('hero'), toast: q('toast'), boss: q('boss'), bossN: q('bossN'), bossF: q('bossF'), chase: q('chase'), sp: q('sp') };
+    this.hud = { hearts: q('hearts'), candy: q('candy'), lives: q('lives'), letters: q('letters'), orn: q('orn'), time: q('time'), hero: q('hero'), toast: q('toast'), boss: q('boss'), bossN: q('bossN'), bossF: q('bossF'), chase: q('chase'), sp: q('sp'), goal: q('goal') };
   }
   banner(world: string, name: string, goal = '') { const b = $(`<div class="banner"><div class="b1">${world}</div><div class="b2">${name}</div>${goal ? `<div style="margin-top:.6em;font-size:clamp(13px,1.5vw,20px);opacity:.9">${goal}</div>` : ''}</div>`); this.hudEl.firstElementChild?.appendChild(b); setTimeout(() => b.remove(), 3200); }
   hideHud() { this.hudEl.classList.add('hidden'); this.hudEl.innerHTML = ''; this.hud = null; }
   updateHud(g: Game) {
     const h = this.hud; if (!h) return; const p = g.p;
-    const hearts = '♥'.repeat(Math.max(0, p.hp)) + `<span class="off">${'♥'.repeat(Math.max(0, p.maxHp - p.hp))}</span>`; const key = `${hearts}|${Math.round(g.chaseGap)}|${g.candy}|${g.lives}|${g.letters.join('')}|${g.ornaments.size}|${p.hero}|${p.partner}|${Math.floor(g.levelTime)}|${g.boss?.hp}|${g.toastMsg}${g.toastT > 0}`;
+    const hearts = '♥'.repeat(Math.max(0, p.hp)) + `<span class="off">${'♥'.repeat(Math.max(0, p.maxHp - p.hp))}</span>`; const key = `${hearts}|${Math.round(g.chaseGap)}|${g.candy}|${g.lives}|${g.letters.join('')}|${g.ornaments.size}|${p.hero}|${p.partner}|${Math.floor(g.levelTime)}|${g.boss?.hp}|${Math.round((g.level.exit.x - p.x) / 2)}|${g.toastMsg}${g.toastT > 0}`;
     if (key === this.cache) return; this.cache = key;
     h.hearts.innerHTML = hearts; h.hearts.classList.toggle('low', p.hp === 1); h.candy.textContent = String(g.candy); h.lives.textContent = String(Math.max(0, g.lives));
     h.letters.innerHTML = 'MERRY'.split('').map((c, i) => `<span class="${g.letters[i] ? 'on' : ''} ${g.letters[i] && !this.prevLetters[i] ? 'pop' : ''}">${c}</span>`).join(''); this.prevLetters = [...g.letters];
     h.orn.innerHTML = g.level.ornamentCount ? Array.from({ length: g.level.ornamentCount }, (_, i) => `<i class="${i < g.ornaments.size ? 'on' : ''}"></i>`).join('') + ' ornaments' : '';
     h.orn.style.display = g.level.ornamentCount ? '' : 'none'; h.letters.style.display = g.level.boss ? 'none' : '';
+    { const d = g.level.exit.x - p.x, show = !g.level.boss && !g.level.chase && g.state === 'playing'; h.goal.style.display = show ? '' : 'none'; h.goal.textContent = d > 6 ? `Goal ▶ ${Math.round(d)} m` : d < -6 ? `◀ Goal ${Math.round(-d)} m` : 'Goal is here!'; }
     h.time.textContent = fmt(g.levelTime); h.hero.innerHTML = `${HEROES[p.hero].name}${p.partner !== p.hero ? ` <small style="opacity:.7">⇄ ${HEROES[p.partner].name} [Tab]</small>` : ''}`;
     h.toast.textContent = document.body.classList.contains('touch') ? g.toastMsg.replace('Press Space to jump', 'Tap JUMP').replace(/Hold [→←] to run\./, 'Hold the pad to run.') : g.toastMsg; h.toast.classList.toggle('on', g.toastT > 0);
     h.chase.classList.toggle('hidden', !g.level.chase || g.chaseDelay > 0 || p.mode === 'dead'); if (g.level.chase) h.chase.textContent = `⚠ RUN! ${Math.max(0, Math.round(g.chaseGap))} m behind ⚠`;
@@ -98,11 +100,23 @@ export class UI {
     h.sp.textContent = `Special [C]: ${HEROES[p.hero].special}`;
   }
 
+
+  help(done: () => void) {
+    const touch = document.body.classList.contains('touch'); const keys = this.save.settings.keys; const kn = (a: Action) => keys[a].map(keyName).filter((v, i, a) => a.indexOf(v) === i).join(' or ');
+    const rows: [string, string][] = touch
+      ? [['Move', 'Hold the left or right side of the pad'], ['Jump', 'JUMP button (hold for higher)'], ['Roll', 'ROLL button: breaks crates and bashes foes'], ['Special', 'SPECIAL button: every hero has a different one'], ['Pound', 'Down on the pad while in the air'], ['Swap hero', 'SWAP button']]
+      : [['Move', `${kn('left')} and ${kn('right')}`], ['Jump', `${kn('jump')} (hold for higher)`], ['Roll', `${kn('roll')}: breaks crates and bashes foes`], ['Special', `${kn('special')}: every hero has a different one`], ['Ground pound', `${kn('down')} while in the air`], ['Swap hero', `${kn('swap')}: your partner adds a perk`], ['Pause', kn('pause')]];
+    const s = $(`<div class="screen center overlay"><div class="panel scroll" style="min-width:min(92vw,520px)"><h2>How to play</h2><p><b>Goal:</b> reach the exit at the end of each level. Collect golden ornaments, spell M-E-R-R-Y, stomp the Coal Crew, and beat the boss at the end of each world.</p></div></div>`); const p = s.firstElementChild as HTMLElement;
+    p.appendChild($('<div class="sect">Controls</div>')); for (const [a, b] of rows) p.appendChild($(`<div class="keyrow"><span>${a}</span><b>${b}</b></div>`));
+    p.appendChild($('<div class="sect">Tips</div>')); for (const t of ['Pick a lead and a partner on the Heroes screen. Swap between them any time.', 'Hurt? Hearts refill at checkpoints. Out of lives sends you back to the map.', 'Cracked floors hide secret rooms: ground-pound them.', 'Stuck on a level? Settings has Relaxed difficulty and Practice mode.']) p.appendChild($(`<div class="keyrow"><span>${t}</span></div>`));
+    p.appendChild($('<div style="margin-top:1.2vh"></div>')).appendChild(this.btn('Got it', 'gold', done)); this.show(s);
+  }
+
   pause() {
     const s = $('<div class="screen center overlay"><div class="panel" style="min-width:min(90vw,420px)"><h2>Paused</h2></div></div>'); const p = s.firstElementChild as HTMLElement;
-    const keys = this.save.settings.keys; const kn = (a: Action) => keys[a].map(keyName).join('/');
+    const keys = this.save.settings.keys; const kn = (a: Action) => keys[a].map(keyName).filter((v, i, a) => a.indexOf(v) === i).join(' or ');
     p.appendChild($(`<div style="text-align:left;font-size:13px;opacity:.85;margin:0 0 1.2vh;line-height:1.6">Move <b>${kn('left')}</b> · <b>${kn('right')}</b> · Jump <b>${kn('jump')}</b> · Roll <b>${kn('roll')}</b> · Special <b>${kn('special')}</b><br>Pound <b>${kn('down')}</b> in air · Drop through platforms <b>${kn('down')}+${kn('jump')}</b> · Swap <b>${kn('swap')}</b><br>Hotkeys: <b>R</b> restart · <b>M</b> mute · <b>F</b> fullscreen · <b>F3</b> FPS</div>`));
-    for (const [l, c, f] of [['▶ Resume', 'gold', this.h.resume], ['↻ Restart level', 'green', this.h.restart], ['⚙ Settings', 'ghost', this.h.settings], ['⌂ Quit to map', 'ghost', this.h.quit]] as [string, string, () => void][]) { const d = $('<div></div>'); d.appendChild(this.btn(l, c, f)); p.appendChild(d); }
+    for (const [l, c, f] of [['▶ Resume', 'gold', this.h.resume], ['↻ Restart level', 'green', this.h.restart], ['? How to play', 'ghost', () => this.help(() => this.pause())], ['⚙ Settings', 'ghost', this.h.settings], ['⌂ Quit to map', 'ghost', this.h.quit]] as [string, string, () => void][]) { const d = $('<div></div>'); d.appendChild(this.btn(l, c, f)); p.appendChild(d); }
     this.show(s);
   }
   gameOver() { const s = $('<div class="screen center overlay"><div class="panel"><h2>Out of lives!</h2><p>The Coal Crew cackles. Try again?</p></div></div>'); const p = s.firstElementChild!; p.append(this.btn('↻ Try again', 'gold', this.h.restart), this.btn('⌂ Map', 'ghost', this.h.quit)); this.show(s); }
@@ -139,12 +153,14 @@ export class UI {
     { const d = $(`<div class="range"><span>Camera distance</span><input type="range" min="0.8" max="1.4" step="0.05" value="${st.zoom}"></div>`); d.querySelector('input')!.oninput = e => this.h.setZoom(Number((e.target as HTMLInputElement).value)); p.appendChild(d); }
     sl('Music', st.music, v => this.h.setVolume(v, st.sfx)); sl('Sound effects', st.sfx, v => this.h.setVolume(st.music, v));
     p.appendChild($('<h3 style="margin:1.5vh 0 .5vh">Controls (click to remap)</h3>'));
-    for (const a of ACTIONS) { const d = $(`<div class="keyrow"><span>${ACTION_LABEL[a]}</span></div>`); const b = $<HTMLButtonElement>(`<button class="btn ghost" style="font-size:13px;padding:.3em .8em;margin:0">${st.keys[a].map(keyName).join(' / ')}</button>`);
-      b.onclick = () => { b.textContent = 'Press a key…'; this.h.rebind(a, () => { b.textContent = st.keys[a].map(keyName).join(' / '); }); }; d.appendChild(b); p.appendChild(d); }
+    for (const a of ACTIONS) { const d = $(`<div class="keyrow"><span>${ACTION_LABEL[a]}</span></div>`); const b = $<HTMLButtonElement>(`<button class="btn ghost" style="font-size:13px;padding:.3em .8em;margin:0">${st.keys[a].map(keyName).filter((v, i, a) => a.indexOf(v) === i).join(' or ')}</button>`);
+      b.onclick = () => { b.textContent = 'Press a key…'; this.h.rebind(a, () => { b.textContent = st.keys[a].map(keyName).filter((v, i, a) => a.indexOf(v) === i).join(' or '); }); }; d.appendChild(b); p.appendChild(d); }
     const row = $('<div style="margin-top:1.5vh"></div>'); row.append(this.btn('Fullscreen', 'green', () => this.h.fullscreen()), this.btn('Reset keys', 'ghost', () => { this.h.resetKeys(); this.settings(back); }), this.btn('Erase progress', 'ghost', () => { if (confirm('Erase all saved progress?')) { this.h.resetSave(); this.settings(back); } }), this.btn('Done', 'gold', back)); p.appendChild(row);
     // iOS-style grouped list: section headers, nav bar with Done, destructive button styling
     const groups: [string, string][] = [['Graphics quality', 'Graphics'], ['Difficulty', 'Gameplay'], ['Music', 'Audio'], ['Save code', 'Data']];
     for (const [first, title] of groups) { const el = [...p.querySelectorAll<HTMLElement>('.range')].find(r => r.firstElementChild?.textContent?.startsWith(first)); if (el) el.before($(`<div class="sect">${title}</div>`)); }
+    { const log = this.save.deathLog ?? {}, top = Object.entries(log).sort((a, b) => b[1].length - a[1].length).slice(0, 3).filter(e => e[1].length > 0); const name = (id: string) => LEVELS.find(l => l.id === id)?.name ?? id;
+      const el = [...p.querySelectorAll<HTMLElement>('.range')].find(r => r.firstElementChild?.textContent?.startsWith('Save code')); if (el) el.after($(`<div class="range"><span>Hardest levels for you</span><b style="text-align:right">${top.length ? top.map(e => `${name(e[0])}: ${e[1].length} falls`).join('<br>') : 'None yet'}</b></div>`)); }
     const ctl = [...p.querySelectorAll('h3')].find(h => h.textContent?.startsWith('Controls')); if (ctl) { ctl.className = 'sect'; ctl.removeAttribute('style'); ctl.textContent = 'Controls (tap to remap)'; }
     p.querySelectorAll<HTMLElement>('.btn').forEach(b => { if (b.textContent === 'Erase progress') b.classList.add('danger'); });
     const h2 = p.querySelector('h2')!; const nav = $('<div class="navbar"><span style="width:72px"></span></div>'); h2.removeAttribute('style'); h2.style.flex = '1'; h2.style.textAlign = 'center'; nav.appendChild(h2); const dn = this.btn('Done', 'ghost', back); dn.style.fontWeight = '600'; dn.style.width = '72px'; nav.appendChild(dn); p.prepend(nav);

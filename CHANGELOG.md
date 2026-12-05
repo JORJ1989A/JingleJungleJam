@@ -73,3 +73,13 @@ Crumb (gingerbread runner, Sugar Sprint dash), Colonel Crack (nutcracker, Crack 
 
 ## Hero detail x10 on High and above
 - Instanced fur/studs/sparkles per hero multiplied by 10 on High, Ultra and Super (~10k, ~35k, ~70k per hero). Medium and below unchanged so phones stay fast. Rebuild takes ~0.2 s at Ultra in headless Chrome; real GPU cost is not measured.
+
+## Release polish (tutorial, assist, goal, feedback, help)
+- Teaching tips: each shows once ever (saved), the first time you meet ice, crumbling floors, bounce pads, belts, thin platforms, moving platforms, cracked floors, hook anchors and checkpoints, plus the level-1 move tips.
+- Stuck help: after 3 deaths in the same spot a tip suggests roll, swap and a higher jump.
+- First-timer assist: +1 heart and +2 lives in worlds 1-2 until a level is cleared; +1 heart on any level after 6 deaths there.
+- Death log per level, shown as "Hardest levels for you" in Settings (data to tune difficulty from real play).
+- Goal pill in the HUD shows distance and direction to the exit.
+- "Special is recharging" message when the special is pressed too early.
+- "How to play" card (device-aware controls) on first Play, on the title and in the pause menu.
+- Fixed key names in menus (was "↔L / A").

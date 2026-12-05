@@ -31,7 +31,7 @@ export class Game {
   secrets = 0; deaths = 0; state: GameState = 'playing'; exitOpen = true; shake = 0; mods: Mods;
   checkpoint: { x: number; y: number }; input: InputState = emptyInput(); chaseDelay = 2.5; toastMsg = ''; toastT = 0;
   enemiesDefeated = 0; kills = 0; nextPid = 1; introT = 1.4; bounced = 0;
-  hitstop = 0; slowT = 0; toastQ: string[] = []; hintsShown = new Set<number>(); rescues = 0; bestCombo = 0;
+  hitstop = 0; slowT = 0; seenHints = new Set<string>(); deathSpots: number[] = []; stuckShown = new Set<number>(); blockedT = 0; toastQ: string[] = []; rescues = 0; bestCombo = 0;
 
   infinite = false;
   constructor(def: LevelDef | Level, lead: HeroId, partner: HeroId, lives = 5, opts: { maxHp?: number; infinite?: boolean } = {}) {
@@ -128,7 +128,7 @@ export class Game {
   }
   killPlayer(why: string) {
     const p = this.p; if (p.mode === 'dead') return;
-    p.mode = 'dead'; p.deadT = 1.3; p.vy = 14; p.vx = 0; p.pounding = false; this.deaths++;
+    p.mode = 'dead'; p.deadT = 1.3; p.vy = 14; p.vx = 0; p.pounding = false; this.deaths++; this.deathSpots.push(p.x);
     this.emit('die', p.x, p.y + 1, 0, why);
   }
   private respawn() {
@@ -258,6 +258,7 @@ export class Game {
       p.rollT = h.rollTime * mods.roll; p.rollCd = p.rollT + 0.2; if (!p.onGround) p.airRolled = true; this.emit('roll', p.x, p.y, 0);
     }
     if (inp.specialPressed && p.specialCd <= 0 && p.mode === 'normal' && !p.pounding && p.stun <= 0) this.special();
+    else if (inp.specialPressed && p.specialCd > 0 && p.mode === 'normal' && this.blockedT <= 0) { this.blockedT = 1.5; this.toast('Special is recharging…'); }
     if (inp.downPressed && !p.onGround && !p.pounding && p.mode === 'normal' && p.snowT <= 0) { p.pounding = true; p.vy = -36; p.vx *= 0.2; p.rollT = 0; this.emit('poundStart', p.x, p.y, 0); }
 
     // Gravity
@@ -484,9 +485,29 @@ export class Game {
     { x: 190, msg: 'Press C for your hero special' }, { x: 240, msg: 'Pound cracked floors to find secret rooms' },
   ];
   get chaseGap() { return this.level.chase ? this.p.x - this.level.chase.x : 99; }
+  private tip(key: string, msg: string) { if (this.seenHints.has(key)) return; this.seenHints.add(key); this.toast(msg); }
+  /** Teaching tips: each shows once ever (persisted by the app), the first time the player meets the thing. */
+  private tipUpdate(dt: number) {
+    const p = this.p, lv = this.level; this.blockedT = Math.max(0, this.blockedT - dt);
+    if (p.mode !== 'normal' || this.state !== 'playing') return;
+    if (lv.def.id === 'w1l1') Game.HINTS.forEach((h, i) => { if (p.x > h.x) this.tip('t' + i, h.msg); });
+    const KINDS: Partial<Record<string, string>> = {
+      ice: 'Ice is slippery: start slowing down early.', crumble: 'Crumbling floor! Keep moving and do not wait.', bounce: 'Bouncy pad! Hold Space as you land to bounce higher.',
+      belt: 'Conveyor belt: it carries you along. Run against it to hold your place.', oneway: 'Thin platforms: press down and jump to drop through.',
+      moving: 'Moving platform: wait for it, then hop on.', brittle: 'Cracked floor: ground-pound it to find a secret room.',
+    };
+    const ahead = p.x + 9;
+    for (const pl of lv.platforms) if (pl.r > p.x - 2 && pl.l < ahead) { const m = KINDS[pl.kind]; if (m) this.tip('k:' + pl.kind, m); }
+    if (lv.anchors.some(a => a.x > p.x - 2 && a.x < ahead)) this.tip('k:hook', 'Hook anchors: heroes with a hook special (C) can swing from them.');
+    if (lv.checkpoints.some(c => c.x > p.x - 2 && c.x < ahead)) this.tip('k:check', 'Checkpoints refill your hearts and are where you restart.');
+    if (this.deathSpots.length >= 3) {
+      const last = this.deathSpots[this.deathSpots.length - 1], zone = Math.round(last / 10), near = this.deathSpots.filter(x => Math.abs(x - last) < 8).length;
+      if (near >= 3 && !this.stuckShown.has(zone)) { this.stuckShown.add(zone); this.toast('Stuck? Try Shift to roll, Tab to swap heroes, or hold Space for a higher jump.'); }
+    }
+  }
   private updateMisc(dt: number) {
     const p = this.p, lv = this.level;
-    if (lv.def.id === 'w1l1') Game.HINTS.forEach((h, i) => { if (!this.hintsShown.has(i) && p.x > h.x && p.mode === 'normal') { this.hintsShown.add(i); this.toast(h.msg); } });
+    this.tipUpdate(dt);
     if (lv.chase && p.mode !== 'dead') {
       if (this.chaseDelay > 0) this.chaseDelay -= dt; else lv.chase.x += lv.chase.speed * dt;
       if (p.x - 0.4 < lv.chase.x) this.killPlayer('chase');
