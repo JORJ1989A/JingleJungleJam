@@ -23,7 +23,7 @@ export interface SaveData {
 const KEY = 'jingle-jungle-jam-save-v1';
 export function defaultSave(): SaveData {
   return { version: 1, unlocked: 0, results: {}, lead: 'frosty', partner: 'elf', heroesSeen: false,
-    settings: { quality: 'high', gfx: 4, music: 0.6, sfx: 0.8, keys: JSON.parse(JSON.stringify(DEFAULT_KEYS)), shake: true, reduceFlash: false, showFps: false, zoom: 1, autoQuality: true, difficulty: 'normal', practice: false, textSize: 1, fpsCap: 0, haptics: true }, stats: {} };
+    settings: { quality: 'high', gfx: 4, music: 0.6, sfx: 0.8, keys: JSON.parse(JSON.stringify(DEFAULT_KEYS)), shake: true, reduceFlash: false, showFps: false, zoom: 1, autoQuality: true, difficulty: 'normal', practice: false, textSize: 1, fpsCap: 0, haptics: true, clay: true }, stats: {} };
 }
 export function loadSave(): SaveData {
   const sv = loadSaveRaw(); unlockFlags.all = !!sv.settings.unlockAll; return sv;

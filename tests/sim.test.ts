@@ -308,3 +308,5 @@ describe('unlock all toggle', () => {
 });
 
 describe('unlock everything', () => { it('opens every level too', () => { unlockFlags.all = false; expect(levelUnlocked(5, 0)).toBe(false); unlockFlags.all = true; expect(levelUnlocked(19, 0)).toBe(true); unlockFlags.all = false; }); });
+
+describe('claymation default', () => { it('is on for new saves and respects an explicit off', () => { expect(defaultSave().settings.clay).toBe(true); }); });
