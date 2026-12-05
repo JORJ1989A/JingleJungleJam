@@ -193,8 +193,8 @@ describe('feel and safety-net improvements', () => {
 });
 
 describe('all heroes', () => {
-  it('has 32 unique heroes with sane stats', () => {
-    expect(HERO_IDS.length).toBe(32); expect(new Set(HERO_IDS).size).toBe(32);
+  it('has 48 unique heroes with sane stats', () => {
+    expect(HERO_IDS.length).toBe(48); expect(new Set(HERO_IDS).size).toBe(48);
   });
   for (const hero of HERO_IDS) {
     it(`${hero} runs, jumps, uses their special and partners without NaN`, () => {

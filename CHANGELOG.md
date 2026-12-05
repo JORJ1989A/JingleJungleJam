@@ -62,3 +62,7 @@ Crumb (gingerbread runner, Sugar Sprint dash), Colonel Crack (nutcracker, Crack 
 - 16 new heroes (32 total), original designs with new names: lumi, fiddle, molar, nugget, daisy, pounce, jester, dotty, blizzo, choo, dusty, finch, dolly, sinker, tinsel, stag. New `leap` special.
 - Fix: rolling/snowball hero pivot now centred on the body so it no longer sinks into the platform.
 - Fix: white bands under pine tiers; snow only caps the top tier.
+
+## Show-inspired batch 2 (16 more original heroes, 48 total)
+- cogsby, twirl, cymbo, patch (toy-shelf), tubby, ripple, jugsy, croak, riffraff (river jug-band), chainsy, scrimp, quill, bowler (carol-style), goggles, puff, glim (suburban-holiday). All original designs with new names.
+- These share one body template with per-hero props and colours, so they are less hand-detailed than the first 32.

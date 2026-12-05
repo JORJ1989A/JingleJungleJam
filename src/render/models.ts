@@ -123,7 +123,7 @@ export function buildHero(id: HeroId): Rig {
   body.add(legL, legR, armL, armR);
   if (ball) { ball.visible = false; root.add(ball); }
   // Normalise to approx 1.7-2.0 collision heights
-  const targets: Record<HeroId, number> = { frosty: 1.75, elf: 1.5, reindeer: 1.85, mallsanta: 1.75, realsanta: 1.95, fatman: 1.9, crumb: 1.6, nutcracker: 1.9, waddles: 1.5, bruno: 1.95, halo: 1.6, cinder: 1.55, tintin: 1.8, flurry: 1.5, shelfie: 1.35, yule: 1.7, lumi: 1.8, fiddle: 1.9, molar: 1.55, nugget: 1.9, daisy: 1.9, pounce: 2.0, jester: 2.1, dotty: 2.1, blizzo: 2.1, choo: 1.7, dusty: 2.4, finch: 1.6, dolly: 1.7, sinker: 1.8, tinsel: 1.7, stag: 2.0 };
+  const targets: Record<HeroId, number> = { frosty: 1.75, elf: 1.5, reindeer: 1.85, mallsanta: 1.75, realsanta: 1.95, fatman: 1.9, crumb: 1.6, nutcracker: 1.9, waddles: 1.5, bruno: 1.95, halo: 1.6, cinder: 1.55, tintin: 1.8, flurry: 1.5, shelfie: 1.35, yule: 1.7, lumi: 1.8, fiddle: 1.9, molar: 1.55, nugget: 1.9, daisy: 1.9, pounce: 2.0, jester: 2.1, dotty: 2.1, blizzo: 2.1, choo: 1.7, dusty: 2.4, finch: 1.6, dolly: 1.7, sinker: 1.8, tinsel: 1.7, stag: 2.0, cogsby: 1.9, twirl: 1.6, cymbo: 1.6, patch: 1.7, tubby: 1.5, ripple: 1.6, jugsy: 1.8, croak: 1.5, riffraff: 1.6, chainsy: 1.9, scrimp: 1.7, quill: 1.7, bowler: 1.9, goggles: 1.5, puff: 1.5, glim: 1.9 };
   const s = targets[id] / height; root.scale.setScalar(s);
   const center = height * 0.4; spin.position.y = center; body.position.y = -center; root.userData.center = center;
   const mats = collectMats(root);

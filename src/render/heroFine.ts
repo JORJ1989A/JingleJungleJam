@@ -33,8 +33,39 @@ function material(shape: Shape): THREE.MeshStandardMaterial {
 const L = (p: Layer['p'], c: Layer['c'], r: Layer['r'], n: number, shape: Shape, col: number[], s: Layer['s'], len = 1, skip?: Layer['skip']): Layer => ({ p, c, r, n, shape, col, s, len, skip });
 const FACE: Layer['skip'] = 'face';
 
+// Compact specs for the show-inspired batch: [shape, body colours, accent colours, size scale]
+type Mini = [Shape, number[], number[], number, number, number, number];
+const MINI: Record<string, Mini> = {
+  cogsby: ['stud', [0x9aa7b5, 0xc8d2dc], [0xffd23f], 0.5, 0.45, 0.9, 0.32],
+  twirl: ['sparkle', [0xffd0e0, 0xffffff], [0xffd23f], 0.3, 0.3, 0.75, 0.28],
+  cymbo: ['tuft', [0xb8793c, 0xa86a2c], [0xe8c898], 0.36, 0.34, 0.8, 0.34],
+  patch: ['tuft', [0xc89058, 0xb88048], [0xe8c898], 0.55, 0.4, 0.9, 0.4],
+  tubby: ['tuft', [0x8a5a3c, 0x7a4a2c], [0xe8d0b0], 0.4, 0.34, 0.7, 0.34],
+  ripple: ['tuft', [0x7a5236, 0x6a4226], [0xe8d0b0], 0.4, 0.34, 0.8, 0.34],
+  jugsy: ['tuft', [0x8a6a4a, 0x7a5a3a], [0xe0c898], 0.58, 0.4, 0.95, 0.4],
+  croak: ['dot', [0x4aa84a, 0x3a983a], [0xa8e08a], 0.42, 0.38, 0.7, 0.38],
+  riffraff: ['tuft', [0x6a6a74, 0x5a5a64], [0xc8b8b8], 0.4, 0.32, 0.8, 0.32],
+  chainsy: ['sparkle', [0xbfe9ff, 0xffffff], [0xffffff], 0.45, 0.34, 1.0, 0.34],
+  scrimp: ['dot', [0xe8b894, 0xd8a884], [0xf6d0b0], 0.42, 0.34, 0.9, 0.34],
+  quill: ['tuft', [0x3a6ad6, 0x2a5ac6], [0x8ab6ff], 0.4, 0.34, 0.85, 0.34],
+  bowler: ['tuft', [0x6a4a3a, 0x5a3a2a], [0xe0c8a8], 0.5, 0.4, 1.0, 0.4],
+  goggles: ['tuft', [0xff9ec8, 0xf08ab8], [0xffffff], 0.4, 0.38, 0.72, 0.38],
+  puff: ['tuft', [0xd6483a, 0xc6382a], [0xffffff], 0.5, 0.38, 0.75, 0.38],
+  glim: ['stud', [0xe8b84a, 0xffd23f], [0xfff2b0], 0.4, 0.28, 1.0, 0.28],
+};
+function EXTRA(): Record<string, Layer[]> {
+  const out: Record<string, Layer[]> = {};
+  for (const [k, [shape, c, a, br, hr, bh, hh]] of Object.entries(MINI)) {
+    const len = shape === 'tuft' ? 0.7 : 1;
+    out[k] = [L('body', [0, bh * 0.55, 0], [br * 1.05, bh * 0.6, br * 0.9], 220, shape, c, [0.04, 0.08], len), L('body', [br * 0.3, bh * 0.5, 0], [br * 0.7, bh * 0.55, br * 0.8], 100, shape, a, [0.04, 0.07], len), L('head', [0, 0, 0], [hh * 1.05, hh * 1.05, hh * 1.0], 110, shape, c, [0.03, 0.07], len, FACE), L('body', [0, bh * 0.6, 0], [br * 1.2, bh * 0.7, br * 1.1], 40, 'sparkle', [0xffffff, ...a], [0.02, 0.04])];
+  }
+  return out;
+}
+
+
 /** Per-hero layers. Counts are the Medium (x1) numbers; Ultra is x10 and Supercomputer x20. */
-const SPECS: Record<HeroId, Layer[]> = {
+const SPECS = {
+  ...(EXTRA() as Record<HeroId, Layer[]>),
   frosty: [L('body', [0, 0.72, 0], [0.62, 0.57, 0.62], 80, 'flake', [0xffffff, 0xdff4ff, 0xbfe9ff], [0.04, 0.09]), L('body', [0, 1.45, 0], [0.46, 0.46, 0.46], 50, 'flake', [0xffffff, 0xdff4ff], [0.04, 0.08]), L('head', [0, 0, 0], [0.38, 0.38, 0.38], 40, 'flake', [0xffffff, 0xdff4ff], [0.03, 0.07], 1, FACE), L('body', [0, 1.0, 0], [0.6, 0.9, 0.6], 60, 'sparkle', [0xffffff, 0xbfe9ff], [0.025, 0.05])],
   elf: [L('body', [0, 0.95, 0], [0.46, 0.5, 0.46], 100, 'tuft', [0x2f9e44, 0x3fb257, 0x278a3a], [0.05, 0.08], 0.5), L('head', [-0.08, 0.55, 0], [0.26, 0.4, 0.26], 60, 'tuft', [0xd62839, 0xe84a5a], [0.05, 0.08], 0.5), L('head', [-0.05, 0.12, 0], [0.34, 0.2, 0.34], 40, 'tuft', [0xd9731a, 0xe88a2a], [0.05, 0.09], 1.2), L('body', [0, 1.1, 0], [0.5, 0.7, 0.5], 40, 'sparkle', [0xffd23f, 0xffffff], [0.02, 0.04])],
   reindeer: [L('body', [0, 0.95, 0], [0.55, 0.63, 0.5], 220, 'tuft', [0x9b6a3c, 0x8a5c33, 0xad7b4b], [0.06, 0.1], 1.2), L('body', [0.2, 0.95, 0], [0.34, 0.42, 0.42], 90, 'tuft', [0xe8cfa6, 0xf2dcb4], [0.06, 0.1], 1.2), L('head', [0, 0, 0], [0.42, 0.38, 0.36], 120, 'tuft', [0x9b6a3c, 0x8a5c33], [0.05, 0.09], 1.1, FACE)],
@@ -67,7 +98,7 @@ const SPECS: Record<HeroId, Layer[]> = {
   sinker: [L('body', [0, 0.55, 0], [1.0, 0.45, 0.6], 100, 'stud', [0xd62839, 0xb41e30, 0xc0c8d8], [0.03, 0.06]), L('body', [-0.2, 1.3, 0], [0.4, 0.35, 0.35], 60, 'dot', [0xfaf3e8], [0.04, 0.07]), L('body', [0, 0.3, 0], [0.9, 0.3, 0.6], 80, 'sparkle', [0x7ad0ff, 0xffffff], [0.03, 0.06]), L('body', [0, 0.5, 0], [1.0, 0.5, 0.64], 60, 'dot', [0x7ad0ff, 0x9ad8ff], [0.03, 0.06])],
   tinsel: [L('body', [0, 0.95, 0], [0.5, 0.58, 0.45], 150, 'tuft', [0x2a8a52, 0x329a5c], [0.04, 0.08], 0.5), L('head', [-0.08, 0.52, 0], [0.3, 0.38, 0.3], 60, 'tuft', [0x2a8a52], [0.04, 0.07], 0.5), L('body', [0.4, 1.1, 0], [0.1, 0.4, 0.1], 40, 'stud', [0xffd23f], [0.03, 0.05]), L('head', [0, 0, 0], [0.37, 0.37, 0.37], 40, 'dot', [0xf2c6a0], [0.03, 0.06], 1, FACE)],
   stag: [L('body', [0, 1.0, 0], [0.66, 0.68, 0.56], 240, 'tuft', [0x8a5a2c, 0x7a4a1c, 0x9a6a3c], [0.06, 0.1], 1.1), L('body', [0.24, 0.95, 0], [0.45, 0.6, 0.5], 100, 'tuft', [0xe0c090], [0.06, 0.1], 1.1), L('head', [0.12, 0, 0], [0.42, 0.4, 0.38], 130, 'tuft', [0x8a5a2c, 0x7a4a1c], [0.05, 0.09], 1.1, FACE), L('body', [0, 0.9, 0], [0.66, 0.34, 0.6], 60, 'tuft', [0xd62839], [0.05, 0.08], 0.5)],
-};
+} as Record<HeroId, Layer[]>;
 
 const UP = new THREE.Vector3(0, 1, 0);
 /** Number of instanced details the hero gets at the current graphics mode. */
