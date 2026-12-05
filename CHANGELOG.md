@@ -109,3 +109,6 @@ Crumb (gingerbread runner, Sugar Sprint dash), Colonel Crack (nutcracker, Crack 
 
 ## Claymation button
 - 🧱 Claymation On/Off button on the title screen, level map and pause menu, plus a K hotkey (title, map, pause and in-level).
+
+## Claymation on by default
+- New saves, and old saves that never touched the toggle, start with Claymation on. Switch it off from the title, map, pause menu, Settings or with K.
