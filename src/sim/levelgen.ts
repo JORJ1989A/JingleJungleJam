@@ -175,7 +175,7 @@ export function buildLevel(def: LevelDef): Level {
   if (def.mode === 'boss') {
     gnd(b, 46, 'ground', false);
     L.platforms.push(makePlat(id(b), 'ground', -3, 0, 16, -DEPTH), makePlat(id(b), 'ground', 46, 49, 16, -DEPTH));
-    L.arena = { l: 0, r: 46 }; L.spawn = { x: 5, y: 0 }; L.bossSpawn = { x: 37, y: 0 };
+    L.arena = { l: 0, r: 46 }; L.spawn = { x: 8, y: 0 }; L.bossSpawn = { x: 35, y: 0 };
     if (def.boss === 'king' || def.boss === 'mannequin') {
       L.platforms.push(makePlat(id(b), 'oneway', 10, 16, 3.4, 2.9), makePlat(id(b), 'oneway', 30, 36, 3.4, 2.9));
     }

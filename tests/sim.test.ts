@@ -57,30 +57,14 @@ describe('level generation', () => {
   }
 });
 
-// ---- A simple scripted "bot" that plays through a level ----
-function bot(g: Game, hero: HeroId): InputState {
-  const i = emptyInput(), p = g.p, lv = g.level;
-  i.right = true; i.jump = false;
-  const ahead = (d: number) => p.x + d;
-  const groundAt = (x: number) => lv.platforms.some(pl => !pl.broken && !pl.fallen && pl.kind !== 'oneway' && x >= pl.l && x <= pl.r && pl.t <= p.y + 1.2 && pl.t >= p.y - 1.5);
-  const crumbleAhead = lv.platforms.some(pl => (pl.kind === 'crumble' || pl.kind === 'moving') && ahead(2.5) >= pl.l && ahead(2.5) <= pl.r);
-  const wantJump = p.onGround && (!groundAt(ahead(1.6)) || lv.hazards.some(h => h.active && h.l - ahead(0) < 3 && h.l - ahead(0) > -0.5 && p.y < h.t)
-    || lv.enemies.some(e => e.alive && e.kind !== 'nut' && e.x - p.x > 0 && e.x - p.x < 3.4 && Math.abs(e.y - p.y) < 3)
-    || lv.platforms.some(pl => pl.kind !== 'oneway' && pl.l > p.x && pl.l - p.x < 1.2 && pl.t > p.y + 0.1 && pl.t < p.y + 2.4));
-  void crumbleAhead;
-  i.jumpPressed = wantJump; i.jump = wantJump || (!p.onGround && p.vy > 0);
-  if (lv.enemies.some(e => e.alive && e.kind === 'nut' && e.x - p.x > 0 && e.x - p.x < 3 && Math.abs(e.y - p.y) < 2)) i.rollPressed = true;
-  // cannon: fire as soon as inside
-  if (p.mode === 'cannon') { i.jumpPressed = g.p.cannonT > 0.9 + 0.4; }
-  void hero;
-  return i;
-}
+import { makeBot } from './bot';
 
 function runBot(levelId: string, hero: HeroId, seconds = 400) {
   const def = LEVELS.find(l => l.id === levelId)!;
   const g = new Game(def, hero, 'elf', 30);
+  const bot = makeBot();
   let t = 0;
-  while (g.state === 'playing' && t < seconds) { g.step(1 / 60, bot(g, hero)); t += 1 / 60; }
+  while (g.state === 'playing' && t < seconds) { g.step(1 / 60, bot(g)); g.drain(); t += 1 / 60; }
   return { g, t };
 }
 
@@ -101,5 +85,41 @@ describe('scripted bot playthrough', () => {
     expect(g.boss).not.toBeNull(); expect(g.exitOpen).toBe(false);
     for (let i = 0; i < 600; i++) g.step(1 / 60, emptyInput());
     expect(g.boss!.state).not.toBe('intro');
+  });
+});
+
+describe('boss fight flow', () => {
+  it('a defeated boss opens the exit, spawns the bell, and collecting it completes the level', () => {
+    const g = new Game(LEVELS.find(l => l.id === 'w1l4')!, 'fatman', 'frosty', 5);
+    for (let i = 0; i < 120; i++) g.step(1 / 60, emptyInput());
+    const b = g.boss!;
+    for (let n = 0; n < 9; n++) { b.state = 'stunned'; b.invuln = 0; b.t = 0; b.stunDur = 5; g.p.x = b.x; g.p.y = b.y + b.h * 0.8; g.p.vy = -6; g.p.invuln = 5; g.step(1 / 60, emptyInput()); b.invuln = 0; }
+    expect(b.state).toBe('dead');
+    for (let i = 0; i < 240; i++) g.step(1 / 60, emptyInput());
+    expect(g.exitOpen).toBe(true);
+    const bell = g.level.pickups.find(p => p.kind === 'bell')!; expect(bell).toBeDefined();
+    g.p.x = bell.x; g.p.y = bell.y - 1; g.step(1 / 60, emptyInput());
+    expect(g.state).toBe('complete');
+  });
+  it('losing every life ends the game', () => {
+    const g = new Game(LEVELS[0], 'elf', 'frosty', 1);
+    for (let i = 0; i < 3; i++) { g.killPlayer('test'); for (let k = 0; k < 120 && g.state === 'playing'; k++) g.step(1 / 60, emptyInput()); }
+    expect(g.state).toBe('gameover');
+  });
+});
+
+describe('scripted bot playthrough of every stage (informational)', () => {
+  // The bot is deliberately dumb (no timing for moving platforms, no secrets). It still finishes most stages,
+  // which shows the generated levels are traversable with the real physics. It is a smoke test, not a skill test.
+  it('finishes the majority of stages and makes progress in all of them', () => {
+    let done = 0; const rows: string[] = [];
+    for (const def of LEVELS.filter(l => l.mode !== 'boss')) {
+      const { g, t } = runBot(def.id, 'reindeer', 420);
+      if (g.state === 'complete') done++;
+      expect(g.p.x / g.level.width).toBeGreaterThan(0.1);
+      rows.push(`${def.id} ${def.name}: ${g.state} ${Math.round(100 * g.p.x / g.level.width)}% in ${t.toFixed(0)}s, deaths=${g.deaths}`);
+    }
+    console.log(rows.join('\n'));
+    expect(done).toBeGreaterThanOrEqual(9);
   });
 });
