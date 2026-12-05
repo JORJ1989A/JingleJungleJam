@@ -2,11 +2,21 @@ import * as THREE from 'three';
 
 const cache = new Map<string, THREE.MeshStandardMaterial>();
 export interface MatOpts { rough?: number; metal?: number; emissive?: number; ei?: number; map?: THREE.Texture | null; transparent?: boolean; opacity?: number; flat?: boolean; side?: THREE.Side; }
+/** Fine felt/paper grain used as a bump map on every material, so surfaces read as handmade rather than smooth CG plastic. */
+let grain: THREE.Texture | null = null;
+function grainTex(): THREE.Texture {
+  if (grain) return grain;
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!; const im = g.createImageData(128, 128); let seed = 1337;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let i = 0; i < 128 * 128; i++) { const v = 128 + (rnd() - 0.5) * 150; im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
+  g.putImageData(im, 0, 0); g.globalAlpha = 0.5; g.filter = 'blur(1px)'; g.drawImage(c, 0, 0);
+  grain = new THREE.CanvasTexture(c); grain.wrapS = grain.wrapT = THREE.RepeatWrapping; grain.repeat.set(5, 5); return grain;
+}
 export function mat(color: number, o: MatOpts = {}): THREE.MeshStandardMaterial {
   const key = `${color}|${o.rough}|${o.metal}|${o.emissive}|${o.ei}|${o.map?.uuid}|${o.opacity}|${o.flat}|${o.side}`;
   let m = cache.get(key);
   if (!m) {
-    m = new THREE.MeshStandardMaterial({ color, roughness: o.rough ?? 0.65, metalness: o.metal ?? 0, emissive: o.emissive ?? 0x000000,
+    m = new THREE.MeshStandardMaterial({ color, roughness: (o.metal ?? 0) > 0.3 ? (o.rough ?? 0.65) : Math.max(o.rough ?? 0.65, 0.62), metalness: o.metal ?? 0, bumpMap: grainTex(), bumpScale: 0.9, emissive: o.emissive ?? 0x000000,
       emissiveIntensity: o.ei ?? (o.emissive ? 1 : 0), map: o.map ?? null, transparent: o.transparent ?? (o.opacity !== undefined), opacity: o.opacity ?? 1,
       flatShading: o.flat ?? false, side: o.side ?? THREE.FrontSide });
     cache.set(key, m);
