@@ -6,7 +6,7 @@ import { moveBody } from '../src/sim/physics';
 import { makePlat, emptyInput } from '../src/sim/types';
 import type { HeroId, InputState } from '../src/sim/types';
 import { HEROES, HERO_IDS } from '../src/sim/heroes';
-import { heroUnlocked, heroCost, unlockScore, unlockFlags } from '../src/engine/save';
+import { heroUnlocked, heroCost, unlockScore, unlockFlags, levelUnlocked } from '../src/engine/save';
 import { makeBot } from './bot';
 
 describe('physics', () => {
@@ -306,3 +306,5 @@ describe('boss tips', () => {
 describe('unlock all toggle', () => {
   it('opens every hero when the flag is on', () => { unlockFlags.all = true; expect(HERO_IDS.every(i => heroUnlocked(i, {}))).toBe(true); unlockFlags.all = false; expect(HERO_IDS.filter(i => heroUnlocked(i, {})).length).toBe(8); });
 });
+
+describe('unlock everything', () => { it('opens every level too', () => { unlockFlags.all = false; expect(levelUnlocked(5, 0)).toBe(false); unlockFlags.all = true; expect(levelUnlocked(19, 0)).toBe(true); unlockFlags.all = false; }); });

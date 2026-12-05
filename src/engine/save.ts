@@ -55,3 +55,6 @@ export function unlockScore(results: Record<string, LevelResult>): number { let 
 /** Set from settings: lets a player try every hero without earning them. */
 export const unlockFlags = { all: false };
 export const heroUnlocked = (id: HeroId, results: Record<string, LevelResult>) => unlockFlags.all || unlockScore(results) >= heroCost(HERO_IDS.indexOf(id));
+
+/** A level can be played if it is the next one, an earlier one, or Unlock Everything is on. */
+export const levelUnlocked = (index: number, unlocked: number) => unlockFlags.all || index <= unlocked;
