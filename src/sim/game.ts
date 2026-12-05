@@ -238,6 +238,8 @@ export class Game {
       else p.vx = approach(p.vx, 0, p.onGround ? (ice ? 2.4 : 75) : 7 * dt * 60 * dt);
     }
 
+    this.zoneEffects(dt, maxSp);
+
     // Jump
     if (p.onGround) { p.coyote = 0.12; p.jumpsUsed = 0; p.airRolled = false; } else p.coyote -= dt;
     if (inp.jumpPressed) p.jumpBuf = 0.16; else p.jumpBuf -= dt;
@@ -485,6 +487,16 @@ export class Game {
     { x: 190, msg: 'Press C for your hero special' }, { x: 240, msg: 'Pound cracked floors to find secret rooms' },
   ];
   get chaseGap() { return this.level.chase ? this.p.x - this.level.chase.x : 99; }
+  /** World mechanics: wind pushes sideways, honey slows ground running, steam vents lift. */
+  private zoneEffects(dt: number, maxSp: number) {
+    const p = this.p; if (p.mode !== 'normal' && p.mode !== 'flight') return;
+    for (const z of this.level.zones) {
+      if (p.x < z.l || p.x > z.r || p.y > z.t || p.y < z.b - 1.5) continue;
+      if (z.kind === 'wind') { if (p.rollT <= 0 && p.dashT <= 0) { p.x += z.force * 0.3 * dt; if (!p.onGround) p.vx += z.force * dt; } }
+      else if (z.kind === 'honey') { if (p.onGround && p.rollT <= 0) p.vx = Math.max(-maxSp * z.force, Math.min(maxSp * z.force, p.vx)); }
+      else { p.vy = Math.min(p.vy + z.force * dt, 10); p.onGround = false; p.standing = null; p.jumping = false; }
+    }
+  }
   private tip(key: string, msg: string) { if (this.seenHints.has(key)) return; this.seenHints.add(key); this.toast(msg); }
   /** Teaching tips: each shows once ever (persisted by the app), the first time the player meets the thing. */
   private tipUpdate(dt: number) {
@@ -498,6 +510,7 @@ export class Game {
     };
     const ahead = p.x + 9;
     for (const pl of lv.platforms) if (pl.r > p.x - 2 && pl.l < ahead) { const m = KINDS[pl.kind]; if (m) this.tip('k:' + pl.kind, m); }
+    for (const z of lv.zones) if (z.r > p.x - 2 && z.l < ahead) this.tip('k:' + z.kind, z.kind === 'wind' ? 'Gusty wind! It pushes you along or against you. Lean into it.' : z.kind === 'honey' ? 'Sticky honey slows you down. Jump over the pools.' : 'Steam vent! Stand in it to float up to the high candy.');
     if (lv.anchors.some(a => a.x > p.x - 2 && a.x < ahead)) this.tip('k:hook', 'Hook anchors: heroes with a hook special (C) can swing from them.');
     if (lv.checkpoints.some(c => c.x > p.x - 2 && c.x < ahead)) this.tip('k:check', 'Checkpoints refill your hearts and are where you restart.');
     if (this.deathSpots.length >= 3) {

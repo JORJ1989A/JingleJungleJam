@@ -5,7 +5,7 @@ import { Game } from '../src/sim/game';
 import { moveBody } from '../src/sim/physics';
 import { makePlat, emptyInput } from '../src/sim/types';
 import type { HeroId, InputState } from '../src/sim/types';
-import { HERO_IDS } from '../src/sim/heroes';
+import { HEROES, HERO_IDS } from '../src/sim/heroes';
 import { makeBot } from './bot';
 
 describe('physics', () => {
@@ -269,5 +269,18 @@ describe('teaching tips', () => {
   });
   it('records where the player died', () => {
     const g = new Game(LEVELS[0], 'frosty', 'elf', 5, {}); g.killPlayer('hurt'); expect(g.deathSpots.length).toBe(1);
+  });
+});
+
+describe('world mechanics', () => {
+  const inZone = (li: number, kind: 'wind' | 'honey' | 'vent') => {
+    const g = new Game(LEVELS[li], 'frosty', 'elf', 5, {}); const z = g.level.zones.find(q => q.kind === kind)!; expect(z).toBeTruthy();
+    const x0 = (z.l + z.r) / 2; g.p.x = x0; g.p.y = z.b; for (let i = 0; i < 20; i++) g.step(1 / 60, emptyInput()); return { g, z, x0 };
+  };
+  it('wind pushes the player along its direction', () => { const { g, z, x0 } = inZone(4, 'wind'); expect(Math.sign(g.p.x - x0)).toBe(Math.sign(z.force)); expect(Math.abs(g.p.x - x0)).toBeGreaterThan(0.3); });
+  it('steam vents lift the player', () => { const { g, z } = inZone(16, 'vent'); expect(g.p.y).toBeGreaterThan(z.b + 0.5); });
+  it('honey caps running speed', () => {
+    const g = new Game(LEVELS[8], 'frosty', 'elf', 5, {}); const z = g.level.zones.find(q => q.kind === 'honey')!; g.p.x = z.l + 0.5; g.p.y = z.b; const inp = emptyInput(); inp.right = true;
+    for (let i = 0; i < 30; i++) g.step(1 / 60, inp); expect(Math.abs(g.p.vx)).toBeLessThanOrEqual(HEROES.frosty.speed * 0.5 + 0.01);
   });
 });

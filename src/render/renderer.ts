@@ -145,6 +145,24 @@ export class GameRenderer {
     for (const h of level.hazards) {
       const m = h.kind === 'spikes' ? M.buildSpikes(h.r - h.l) : M.buildFire(h.t - h.b); m.position.set((h.l + h.r) / 2, h.b, 0); this.hazMeshes.set(h.id, m); this.levelGroup.add(m);
     }
+    for (const z of level.zones) {
+      const w = z.r - z.l, h = z.t - z.b, col = z.kind === 'wind' ? 0xbfe9ff : z.kind === 'honey' ? 0xe8a21a : 0xffffff;
+      const vol = new THREE.Mesh(new THREE.BoxGeometry(w, h, 3), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: z.kind === 'honey' ? 0.42 : 0.08, depthWrite: false, blending: z.kind === 'honey' ? THREE.NormalBlending : THREE.AdditiveBlending }));
+      vol.position.set((z.l + z.r) / 2, z.b + h / 2, 0.4); this.levelGroup.add(vol);
+      const bits: { m: THREE.Mesh; u: number; v: number; s: number }[] = [];
+      const n = z.kind === 'honey' ? 10 : 14, rr = new Rng(z.id * 77 + 5);
+      for (let i = 0; i < n; i++) {
+        const m = new THREE.Mesh(z.kind === 'wind' ? new THREE.BoxGeometry(1.6, 0.06, 0.06) : new THREE.SphereGeometry(z.kind === 'honey' ? 0.13 : 0.22, 8, 6), new THREE.MeshBasicMaterial({ color: z.kind === 'honey' ? 0xffd25a : 0xffffff, transparent: true, opacity: z.kind === 'honey' ? 0.8 : 0.55, depthWrite: false, blending: z.kind === 'honey' ? THREE.NormalBlending : THREE.AdditiveBlending }));
+        this.levelGroup.add(m); bits.push({ m, u: rr.range(0, 1), v: rr.range(0.05, 0.95), s: rr.range(0.6, 1.4) });
+      }
+      this.animated.push(t => {
+        for (const b of bits) {
+          if (z.kind === 'wind') { const u = (b.u + t * 0.35 * b.s * Math.sign(z.force)) % 1; b.m.position.set(z.l + (u < 0 ? u + 1 : u) * w, z.b + b.v * h, 0.6); b.m.scale.x = Math.sign(z.force) || 1; }
+          else if (z.kind === 'vent') { const v = (b.v + t * 0.5 * b.s) % 1; b.m.position.set((z.l + z.r) / 2 + Math.sin(t * 3 + b.u * 9) * w * 0.35, z.b + v * h, 0.6); b.m.scale.setScalar(0.6 + v * 1.2); (b.m.material as THREE.MeshBasicMaterial).opacity = 0.6 * (1 - v); }
+          else { b.m.position.set(z.l + b.u * w, z.b + 0.1 + Math.abs(Math.sin(t * 1.6 * b.s + b.u * 20)) * h * 0.8, 0.6); }
+        }
+      });
+    }
     for (const c of level.checkpoints) { const m = M.buildCheckpoint(); m.position.set(c.x, c.y, -1.2); this.cpMeshes.set(c.id, m); this.levelGroup.add(m); }
     for (const c of level.cannons) { const m = M.buildCannon(); m.root.position.set(c.x, c.y, 0); this.cannonMeshes.set(c.id, m); this.levelGroup.add(m.root); }
     for (const a of level.anchors) { const m = M.buildAnchor(); m.position.set(a.x, a.y, 0); this.levelGroup.add(m); this.anchorMeshes.push({ m, x: a.x, y: a.y }); this.animated.push(t => { m.rotation.y = Math.sin(t * 1.4) * 0.5; m.position.y = a.y + Math.sin(t * 2) * 0.1; }); }

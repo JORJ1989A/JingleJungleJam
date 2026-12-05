@@ -43,9 +43,10 @@ export interface LevelDef {
   boss?: BossKind; recipe?: string[]; music: number; blurb: string;
 }
 
+export interface Zone { id: number; kind: 'wind' | 'honey' | 'vent'; l: number; r: number; b: number; t: number; force: number }
 export interface Level {
   def: LevelDef;
-  platforms: Platform[]; enemies: Enemy[]; pickups: Pickup[]; crates: Crate[]; hazards: Hazard[];
+  platforms: Platform[]; enemies: Enemy[]; pickups: Pickup[]; crates: Crate[]; hazards: Hazard[]; zones: Zone[];
   checkpoints: Checkpoint[]; cannons: Cannon[]; anchors: Anchor[];
   spawn: { x: number; y: number }; exit: { x: number; y: number };
   width: number; deathY: number; ornamentCount: number; secretCount: number; candyCount: number;
