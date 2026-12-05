@@ -1,7 +1,7 @@
 import { GameRenderer, QUALITY_ORDER } from './render/renderer';
 import { Input } from './engine/input';
 import { AudioEngine } from './engine/audio';
-import { loadSave, writeSave, defaultSave, DEFAULT_KEYS } from './engine/save';
+import { loadSave, writeSave, defaultSave, DEFAULT_KEYS, encodeSave, decodeSave } from './engine/save';
 import type { SaveData, Action } from './engine/save';
 import { UI } from './ui/ui';
 import { TouchControls, isTouchDevice } from './ui/touch';
@@ -17,7 +17,7 @@ class App {
   save: SaveData = loadSave(); input = new Input(); audio = new AudioEngine(); renderer: GameRenderer; ui: UI;
   state: State = 'title'; game: Game | null = null; levelIdx = 0; acc = 0; last = performance.now(); pending: InputState = emptyInput(); endTimer = 0; settingsBack: () => void = () => this.toTitle();
   touchUI: TouchControls; isTouch = isTouchDevice();
-  hoverWorld = 0; overTimer = 0; fpsAcc = 0; fpsN = 0; fps = 60; lowT = 0; stepT = 0; hbT = 0; overlay = document.getElementById('overlay'); muted = false; toastT = 0;
+  hoverWorld = 0; overTimer = 0; fpsAcc = 0; fpsN = 0; fps = 60; lastDraw = 0; baseIntensity = 0.4; lowT = 0; stepT = 0; hbT = 0; overlay = document.getElementById('overlay'); muted = false; toastT = 0;
 
   constructor() {
     if (this.isTouch && !this.save.settings.mobileInit) { this.save.settings.quality = 'medium'; this.save.settings.mobileInit = true; writeSave(this.save); } // phones start on Medium for a steady frame rate
@@ -35,6 +35,9 @@ class App {
       setToggle: (k, v) => { this.save.settings[k] = v; writeSave(this.save); this.applySettings(); },
       setZoom: z => { this.save.settings.zoom = z; writeSave(this.save); this.applySettings(); },
       fullscreen: () => this.toggleFullscreen(),
+      setOpt: (k, v) => { (this.save.settings as unknown as Record<string, unknown>)[k] = v; writeSave(this.save); this.applySettings(); },
+      exportSave: () => encodeSave(this.save),
+      importSave: code => { const d = decodeSave(code, this.save); if (!d) return false; this.save = d; this.ui.save = d; writeSave(d); this.applySettings(); this.renderer.setQuality(d.settings.quality); return true; },
       setTouch: m => { this.save.settings.touch = m; writeSave(this.save); },
       setQuality: q => { this.save.settings.quality = q; this.renderer.setQuality(q); writeSave(this.save); },
       setVolume: (m, s) => { this.save.settings.music = m; this.save.settings.sfx = s; this.audio.setVolumes(m, s); writeSave(this.save); },
@@ -54,6 +57,7 @@ class App {
 
   private applySettings() {
     const s = this.save.settings; this.renderer.reduceFlash = s.reduceFlash; this.renderer.shakeScale = s.shake ? 1 : 0; this.renderer.zoom = s.zoom;
+    const z = String(s.textSize ?? 1); for (const id of ['ui', 'hud']) { const e = document.getElementById(id); if (e) (e.style as CSSStyleDeclaration & { zoom: string }).zoom = z; }
     if (this.overlay) this.overlay.style.display = s.showFps || this.muted ? 'block' : 'none';
   }
   private toggleFullscreen() { if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => {}); }
@@ -81,11 +85,12 @@ class App {
     this.ui.settings(back);
   }
   private startLevel(i: number) {
-    this.audio.init(); this.levelIdx = i; const def = LEVELS[i]; this.game = new Game(def, this.save.lead, this.save.partner, 5);
+    this.audio.init(); this.levelIdx = i; const def = LEVELS[i]; const dif = this.save.settings.difficulty ?? 'normal'; this.game = new Game(def, this.save.lead, this.save.partner, dif === 'relaxed' ? 9 : dif === 'hard' ? 3 : 5, { maxHp: dif === 'relaxed' ? 5 : dif === 'hard' ? 2 : 3, infinite: !!this.save.settings.practice });
+    const st = (this.save.stats ??= {}); for (const h of [this.save.lead]) (st[h] ??= { plays: 0, clears: 0 }).plays++;
     this.renderer.loadLevel(this.game.level, this.save.lead, this.save.partner); this.state = 'play'; this.acc = 0; this.last = performance.now(); this.pending = emptyInput(); this.endTimer = 0;
     this.ui.clear(); this.ui.buildHud(); this.ui.cache = ''; this.ui.banner(`World ${def.world + 1} · ${WORLDS[def.world].name}`, def.name, def.mode === 'boss' ? 'Defeat the boss!' : def.mode === 'chase' ? 'Outrun it!' : 'Find 3 golden ornaments · spell MERRY');
     this.audio.setAmbient(def.theme); this.audio.setDuck(false); this.audio.sfx('start');
-    this.audio.playTheme(def.music); this.audio.setIntensity(def.mode === 'boss' ? 1 : def.mode === 'normal' ? 0.35 + def.difficulty * 0.4 : 0.8);
+    this.audio.playTheme(def.music); this.baseIntensity = def.mode === 'boss' ? 1 : def.mode === 'normal' ? 0.35 + def.difficulty * 0.4 : 0.8; this.audio.setIntensity(this.baseIntensity);
   }
   private pause() { if (this.state !== 'play' && this.state !== 'settings') return; this.state = 'pause'; this.ui.pause(); this.audio.setIntensity(0); this.audio.setDuck(true); }
   private resume() { this.state = 'play'; this.ui.clear(); this.audio.setDuck(false); this.last = performance.now(); this.audio.setIntensity(this.game?.level.boss ? 1 : 0.5); }
@@ -93,7 +98,8 @@ class App {
   private finishLevel() {
     const g = this.game!, r = g.result(), def = LEVELS[this.levelIdx]; const prev = this.save.results[def.id];
     const entry = { ornaments: r.ornaments, letters: r.letters, time: r.time, candy: r.candy, secrets: r.secrets, perfect: r.perfect, rank: r.rank };
-    const better = !prev || entry.ornaments + entry.letters > prev.ornaments + prev.letters || (entry.ornaments + entry.letters === prev.ornaments + prev.letters && entry.time < prev.time);
+    const practice = !!this.save.settings.practice; const hs = (this.save.stats ??= {}); (hs[this.save.lead] ??= { plays: 0, clears: 0 }).clears++;
+    const better = !practice && (!prev || entry.ornaments + entry.letters > prev.ornaments + prev.letters || (entry.ornaments + entry.letters === prev.ornaments + prev.letters && entry.time < prev.time));
     if (better) this.save.results[def.id] = { ...entry, ornaments: Math.max(entry.ornaments, prev?.ornaments ?? 0), letters: Math.max(entry.letters, prev?.letters ?? 0), perfect: entry.perfect || !!prev?.perfect, rank: [entry.rank, prev?.rank].filter(Boolean).sort()[0] };
     this.save.unlocked = Math.max(this.save.unlocked, Math.min(LEVELS.length - 1, this.levelIdx + 1)); writeSave(this.save);
     const last = this.levelIdx === LEVELS.length - 1;
@@ -109,10 +115,12 @@ class App {
 
   loop(now: number) {
     requestAnimationFrame(t => this.loop(t));
+    const cap = this.save.settings.fpsCap ?? 0; if (cap && now - this.lastDraw < 1000 / cap - 3) return; this.lastDraw = now;
     const raw = (now - this.last) / 1000; const dt = Math.min(0.05, raw); this.last = now;
     this.fpsAcc += raw; this.fpsN++;
     if (this.fpsAcc >= 0.5) {
       this.fps = this.fpsN / this.fpsAcc; this.fpsAcc = 0; this.fpsN = 0; this.updateOverlay();
+      if (this.state === 'play' && this.save.settings.autoQuality) { const target = (this.save.settings.fpsCap || 60) - 8; if (this.fps < target) this.renderer.setResScale(this.renderer.resScale - 0.1); else if (this.fps > target + 6) this.renderer.setResScale(this.renderer.resScale + 0.05); }
       if (this.state === 'play' && this.save.settings.autoQuality && this.save.settings.quality !== 'potato') {
         this.lowT = this.fps < 32 ? this.lowT + 0.5 : 0;
         if (this.lowT >= 4) { this.lowT = 0; const q = QUALITY_ORDER[Math.max(0, QUALITY_ORDER.indexOf(this.save.settings.quality) - 1)]; this.save.settings.quality = q; this.renderer.setQuality(q); writeSave(this.save); if (this.ui.hud) { this.ui.hud.toast.textContent = `Lowered graphics to ${q} for smoother play`; this.ui.hud.toast.classList.add('show'); setTimeout(() => this.ui.hud?.toast.classList.remove('show'), 2500); } }
@@ -134,17 +142,23 @@ class App {
     else this.renderer.render(null, dt);
   }
 
+  private rumble() {
+    for (const gp of navigator.getGamepads?.() ?? []) { const a = (gp as (Gamepad & { vibrationActuator?: { playEffect?: (t: string, o: object) => Promise<unknown> } }) | null)?.vibrationActuator; void a?.playEffect?.('dual-rumble', { duration: 160, strongMagnitude: 0.8, weakMagnitude: 0.4 }); }
+    navigator.vibrate?.(60);
+  }
   private ambientLoops(g: Game, dt: number) {
     const p = g.p;
     if (p.mode !== 'dead' && p.onGround && Math.abs(p.vx) > 3) { this.stepT -= dt; if (this.stepT <= 0) { this.stepT = Math.max(0.16, 0.36 - Math.abs(p.vx) * 0.02); this.audio.sfx('step', 0, this.pan(p.x)); } }
     if (p.hp === 1 && g.state === 'playing') { this.hbT -= dt; if (this.hbT <= 0) { this.hbT = 0.9; this.audio.sfx('beat'); } }
     if (LEVELS[this.levelIdx].mode === 'chase' && g.chaseGap < 8 && g.state === 'playing') { this.toastT -= dt; if (this.toastT <= 0) { this.toastT = 0.7; this.audio.sfx('rumble'); } }
     if (g.boss) this.audio.setIntensity(0.8 + 0.08 * g.boss.phase);
+    else this.audio.setIntensity(Math.min(1, this.baseIntensity + (p.hp === 1 ? 0.2 : 0) + Math.min(0.2, p.combo * 0.04))); // music reacts to danger and combos
   }
   private pan(x: number) { return Math.max(-0.8, Math.min(0.8, (x - this.renderer.cam.x) / 18)); }
   private consume(g: Game) {
     const ev = g.drain(); if (!ev.length) return; this.renderer.handleEvents(ev, g);
     for (const e of ev) {
+      if (e.t === 'hurt' && this.save.settings.haptics !== false) this.rumble();
       switch (e.t) {
         case 'jump': this.audio.sfx(e.n ? 'doublejump' : 'jump'); break;
         case 'toast': case 'snowtrail': case 'secret': case 'bonk': case 'respawn': if (e.t === 'respawn') this.audio.sfx('respawn'); break;
@@ -155,5 +169,14 @@ class App {
   }
 }
 
+function showCrash(msg: string) {
+  if (document.getElementById('crash')) return;
+  const d = document.createElement('div'); d.id = 'crash';
+  d.innerHTML = `<div><h2>Something broke</h2><pre></pre><button id="cc">Copy details</button> <button id="cr">Reload</button></div>`; d.querySelector('pre')!.textContent = msg; document.body.appendChild(d);
+  d.querySelector('#cc')!.addEventListener('click', () => void navigator.clipboard?.writeText(msg)); d.querySelector('#cr')!.addEventListener('click', () => location.reload());
+}
+window.addEventListener('error', e => showCrash(`${e.message}\n${e.filename}:${e.lineno}`));
+window.addEventListener('unhandledrejection', e => showCrash(String((e.reason as Error)?.stack ?? e.reason)));
+if ('serviceWorker' in navigator && import.meta.env.PROD) window.addEventListener('load', () => { void navigator.serviceWorker.register('./sw.js').catch(() => {}); });
 const app = new App();
 (window as unknown as { __jjj: unknown }).__jjj = { app, HEROES };

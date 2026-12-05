@@ -173,3 +173,7 @@ body.touch .help, body.touch .tag + * .hint { display:none; }
   .hero-grid { gap:.6vw; } .card { padding:.6vh .8vw; } .card .n { font-size:13px; } .card .t { font-size:10px; }
   h2 { margin-bottom:.4vh; }
 }
+
+#crash { position:fixed; inset:0; z-index:200; background:rgba(0,0,0,.85); display:flex; align-items:center; justify-content:center; color:#fff; padding:5vw; }
+#crash pre { max-width:80vw; max-height:40vh; overflow:auto; background:rgba(120,120,128,.3); padding:10px; font-size:12px; white-space:pre-wrap; }
+#crash button { font:600 15px -apple-system,sans-serif; padding:.6em 1.2em; border:0; background:var(--ios-blue); color:#fff; margin-right:8px; }

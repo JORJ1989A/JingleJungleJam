@@ -11,14 +11,15 @@ export const DEFAULT_KEYS: Record<Action, string[]> = {
 export interface LevelResult { ornaments: number; letters: number; time: number; candy: number; secrets: number; perfect: boolean; rank?: string; }
 export interface SaveData {
   version: 1; unlocked: number; results: Record<string, LevelResult>; lead: HeroId; partner: HeroId;
-  settings: { quality: 'potato' | 'low' | 'medium' | 'high' | 'ultra' | 'super'; gfx?: number; touch?: 'auto' | 'on' | 'off'; mobileInit?: boolean; music: number; sfx: number; keys: Record<Action, string[]>; shake: boolean; reduceFlash: boolean; showFps: boolean; zoom: number; autoQuality: boolean };
+  settings: { quality: 'potato' | 'low' | 'medium' | 'high' | 'ultra' | 'super'; gfx?: number; touch?: 'auto' | 'on' | 'off'; mobileInit?: boolean; music: number; sfx: number; keys: Record<Action, string[]>; shake: boolean; reduceFlash: boolean; showFps: boolean; zoom: number; autoQuality: boolean; difficulty?: 'relaxed' | 'normal' | 'hard'; practice?: boolean; textSize?: number; fpsCap?: 0 | 30; haptics?: boolean };
+  stats?: Record<string, { plays: number; clears: number }>;
   heroesSeen: boolean;
 }
 
 const KEY = 'jingle-jungle-jam-save-v1';
 export function defaultSave(): SaveData {
   return { version: 1, unlocked: 0, results: {}, lead: 'frosty', partner: 'elf', heroesSeen: false,
-    settings: { quality: 'ultra', gfx: 2, music: 0.6, sfx: 0.8, keys: JSON.parse(JSON.stringify(DEFAULT_KEYS)), shake: true, reduceFlash: false, showFps: false, zoom: 1, autoQuality: true } };
+    settings: { quality: 'ultra', gfx: 2, music: 0.6, sfx: 0.8, keys: JSON.parse(JSON.stringify(DEFAULT_KEYS)), shake: true, reduceFlash: false, showFps: false, zoom: 1, autoQuality: true, difficulty: 'normal', practice: false, textSize: 1, fpsCap: 0, haptics: true }, stats: {} };
 }
 export function loadSave(): SaveData {
   try {
@@ -30,3 +31,12 @@ export function loadSave(): SaveData {
   } catch { return defaultSave(); }
 }
 export function writeSave(s: SaveData) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage unavailable */ } }
+
+/** Portable save code: paste it on another device to carry progress over (no account needed). */
+export function encodeSave(s: SaveData): string { return btoa(unescape(encodeURIComponent(JSON.stringify({ ...s, settings: { ...s.settings, keys: undefined } })))); }
+export function decodeSave(code: string, current: SaveData): SaveData | null {
+  try {
+    const d = JSON.parse(decodeURIComponent(escape(atob(code.trim())))) as SaveData; if (d.version !== 1 || typeof d.unlocked !== 'number' || typeof d.results !== 'object') return null;
+    const base = defaultSave(); return { ...base, ...d, settings: { ...base.settings, ...d.settings, keys: current.settings.keys }, stats: d.stats ?? {} };
+  } catch { return null; }
+}

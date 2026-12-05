@@ -33,7 +33,9 @@ export class Game {
   enemiesDefeated = 0; kills = 0; nextPid = 1; introT = 1.4; bounced = 0;
   hitstop = 0; slowT = 0; toastQ: string[] = []; hintsShown = new Set<number>(); rescues = 0; bestCombo = 0;
 
-  constructor(def: LevelDef | Level, lead: HeroId, partner: HeroId, lives = 5) {
+  infinite = false;
+  constructor(def: LevelDef | Level, lead: HeroId, partner: HeroId, lives = 5, opts: { maxHp?: number; infinite?: boolean } = {}) {
+    this.infinite = !!opts.infinite;
     this.level = 'platforms' in def ? def : buildLevel(def);
     this.lives = lives;
     const h = HEROES[lead];
@@ -41,7 +43,7 @@ export class Game {
     this.checkpoint = { ...this.level.spawn };
     this.p = {
       x: this.level.spawn.x, y: this.level.spawn.y, w: h.w * 0.75, h: h.h * 0.95, vx: 0, vy: 0, onGround: false, standing: null,
-      hero: lead, partner, facing: 1, hp: 3, maxHp: 3, invuln: 0, stun: 0, coyote: 0, jumpBuf: 0, jumpsUsed: 0, jumping: false,
+      hero: lead, partner, facing: 1, hp: opts.maxHp ?? 3, maxHp: opts.maxHp ?? 3, invuln: 0, stun: 0, coyote: 0, jumpBuf: 0, jumpsUsed: 0, jumping: false,
       rollT: 0, rollCd: 0, airRolled: false, pounding: false, specialCd: 0, snowT: 0, dashT: 0, dashSp: 0, spinT: 0, swapCd: 0,
       mode: 'normal', deadT: 0, cannon: null, cannonT: 0, flightT: 0, hookTarget: null, hookT: 0, anim: 'idle', landSquash: 0, trail: [],
       dropT: 0, boostT: 0, combo: 0, lastSafe: null, safeT: 0,
@@ -131,7 +133,7 @@ export class Game {
   }
   private respawn() {
     const p = this.p;
-    this.lives--;
+    if (!this.infinite) this.lives--;
     if (this.lives < 0) { this.state = 'gameover'; this.emit('gameover', p.x, p.y, 0); return; }
     p.mode = 'normal'; p.hp = p.maxHp; p.x = this.checkpoint.x; p.y = this.checkpoint.y; p.vx = p.vy = 0;
     p.invuln = 2.5; p.rollT = p.snowT = p.dashT = p.spinT = 0; p.pounding = false; p.onGround = false; p.standing = null;

@@ -245,3 +245,17 @@ describe('determinism, saves and budgets', () => {
     expect(cleared).toBeGreaterThanOrEqual(12);
   });
 });
+
+import { encodeSave, decodeSave } from '../src/engine/save';
+describe('difficulty and save codes', () => {
+  it('relaxed gives more hearts and practice never runs out of lives', () => {
+    const r = new Game(LEVELS[0], 'frosty', 'elf', 9, { maxHp: 5 }); expect(r.p.maxHp).toBe(5);
+    const h = new Game(LEVELS[0], 'frosty', 'elf', 0, { maxHp: 2, infinite: true }); expect(h.p.maxHp).toBe(2);
+    for (let i = 0; i < 20; i++) { h.p.y = -50; for (let k = 0; k < 200; k++) h.step(1 / 60, emptyInput()); }
+    expect(h.state).toBe('playing');
+  });
+  it('round-trips a save code', () => {
+    const s = defaultSave(); s.unlocked = 5; s.stats = { frosty: { plays: 3, clears: 2 } };
+    const back = decodeSave(encodeSave(s), s); expect(back?.unlocked).toBe(5); expect(back?.stats?.frosty.clears).toBe(2); expect(decodeSave('not a code', s)).toBeNull();
+  });
+});

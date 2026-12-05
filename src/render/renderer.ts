@@ -35,6 +35,7 @@ const GRADE = {
 const angleLerp = (a: number, b: number, t: number) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * t; };
 const D = 5; // platform z-depth
 
+const THEME_TINT: Partial<Record<string, [number, number, number]>> = { forest: [1, 1, 1], ice: [0.96, 0.99, 1.06], ginger: [1.06, 1, 0.92], mall: [1.02, 0.98, 1.05], workshop: [1.04, 1, 0.94] };
 export type Quality = 'potato' | 'low' | 'medium' | 'high' | 'ultra' | 'super';
 export const QUALITY_ORDER: Quality[] = ['potato', 'low', 'medium', 'high', 'ultra', 'super'];
 interface QCfg { pr: number; shadow: number; post: boolean; bloom: boolean; smaa: boolean; ambient: number; detail: number }
@@ -73,7 +74,6 @@ export class GameRenderer {
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.3, 0.8, 0.92); this.composer.addPass(this.bloom);
     this.grade = new ShaderPass(GRADE); this.composer.addPass(this.grade); this.composer.addPass(new OutputPass()); this.smaa = new SMAAPass(); this.composer.addPass(this.smaa);
-    for (const id of HERO_IDS) { const r = M.buildHero(id); M.initRigMats(r); r.root.visible = false; this.rigs.set(id, r); this.dyn.add(r.root); }
     this.setTheme('forest'); this.resize();
     window.addEventListener('resize', () => this.resize());
   }
@@ -81,9 +81,11 @@ export class GameRenderer {
   /** Rebuild every hero rig so the fine surface detail matches the current graphics mode. */
   rebuildHeroes() {
     for (const r of this.rigs.values()) { this.dyn.remove(r.root); r.root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && (m as THREE.InstancedMesh).isInstancedMesh) (m as THREE.InstancedMesh).dispose(); }); }
-    this.rigs.clear();
-    for (const id of HERO_IDS) { const r = M.buildHero(id); M.initRigMats(r); r.root.visible = false; this.rigs.set(id, r); this.dyn.add(r.root); }
+    this.rigs.clear(); // rigs are rebuilt on demand with the new detail level
   }
+  resScale = 1;
+  /** Smooth dynamic resolution: the game nudges this between 0.6 and 1 to hold frame rate before dropping a whole graphics mode. */
+  setResScale(v: number) { v = Math.max(0.6, Math.min(1, v)); if (Math.abs(v - this.resScale) < 0.04) return; this.resScale = v; this.resize(); }
   setQuality(q: Quality) {
     const c = QCFG[q], was = this.quality; this.quality = q; setDetail(c.detail);
     if (fine.mult !== c.detail) { setHeroDetail(c.detail); if (this.rigs.size) this.rebuildHeroes(); }
@@ -95,7 +97,7 @@ export class GameRenderer {
   }
   resize() {
     const w = this.canvas.clientWidth || window.innerWidth, h = this.canvas.clientHeight || window.innerHeight;
-    const pr = Math.min(window.devicePixelRatio || 1, QCFG[this.quality].pr);
+    const pr = Math.min(window.devicePixelRatio || 1, QCFG[this.quality].pr) * this.resScale;
     this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(pr); this.composer.setSize(w, h);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     const s = Math.min(1, w / 1280); for (const p of [this.particles, this.sparkles]) p.mat.uniforms.scale.value = h * pr * 0.55 * (0.8 + 0.2 * s);
@@ -216,7 +218,8 @@ export class GameRenderer {
     if (this.enemyMeshes.has(id)) return this.enemyMeshes.get(id)!;
     const r = M.buildEnemy(kind); this.enemyMeshes.set(id, r); this.dyn.add(r.root); return r;
   }
-  private heroRig(id: HeroId) { return this.rigs.get(id)!; }
+  /** Heroes are built the first time they are needed, so start-up only pays for the lead and partner. */
+  private heroRig(id: HeroId) { let r = this.rigs.get(id); if (!r) { r = M.buildHero(id); M.initRigMats(r); r.root.visible = false; this.rigs.set(id, r); this.dyn.add(r.root); } return r; }
 
   // ---------------------------------------------------------------- events -> visuals
   handleEvents(events: SimEvent[], game: Game | null) {
@@ -274,7 +277,7 @@ export class GameRenderer {
     for (const f of this.animated) f(t);
     for (const bt of this.beltTex) { bt.offset.x -= (bt.userData.belt ?? 0) * dt * 0.12; }
     this.particles.update(dt); this.sparkles.update(dt); this.rings.update(dt); this.flash = Math.max(0, this.flash - dt * 2);
-    this.grade.uniforms.time.value = this.time % 10; this.grade.uniforms.flash.value = this.reduceFlash ? 0 : this.flash * 0.08; this.hurtT = Math.max(0, this.hurtT - dt); { const h = this.hurtT; (this.grade.uniforms.tint.value as THREE.Color).setRGB(1, 1 - h * 0.45, 1 - h * 0.5); }
+    this.grade.uniforms.time.value = this.time % 10; this.grade.uniforms.flash.value = this.reduceFlash ? 0 : this.flash * 0.08; this.hurtT = Math.max(0, this.hurtT - dt); { const h = this.hurtT; const wt = THEME_TINT[this.themeId] ?? [1, 1, 1]; (this.grade.uniforms.tint.value as THREE.Color).setRGB(wt[0], wt[1] * (1 - h * 0.45), wt[2] * (1 - h * 0.5)); }
     if (this.abyssMat) this.abyssMat.emissiveIntensity = 0.2 + Math.sin(t * 1.3) * 0.08;
     if (this.mode === 'game' && game) this.syncGame(game, dt);
     else if (this.mode === 'backdrop') this.syncBackdrop(dt);
@@ -362,7 +365,7 @@ export class GameRenderer {
       if (e.kind === 'gremlin') r.inner.scale.set(1 - Math.min(0.2, Math.abs(e.vy) * 0.012) + (e.onGround ? -0.05 : 0.05), 1 + Math.min(0.25, Math.abs(e.vy) * 0.02), 1);
     }
     // --- hero & partner
-    const lead = this.heroRig(p.hero);
+    const lead = this.heroRig(p.hero); if (p.partner !== p.hero) this.heroRig(p.partner);
     for (const [id, r] of this.rigs) r.root.visible = (id === p.hero && p.mode !== 'cannon') || (id === p.partner && id !== p.hero && p.mode === 'normal' && p.partner !== p.hero);
     lead.root.position.set(p.x, p.y, 0);
     this.turn = angleLerp(this.turn, p.facing > 0 ? -0.5 : Math.PI + 0.5, 1 - Math.pow(0.0001, dt)); lead.root.rotation.y = this.turn;
