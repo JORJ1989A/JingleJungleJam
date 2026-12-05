@@ -106,3 +106,6 @@ Crumb (gingerbread runner, Sugar Sprint dash), Colonel Crack (nutcracker, Crack 
 
 ## Unlock everything
 - The Settings toggle now opens all 48 heroes and all 20 levels (including boss and auto-run stages). Difficulty, practice mode and every other setting were never locked.
+
+## Claymation button
+- 🧱 Claymation On/Off button on the title screen, level map and pause menu, plus a K hotkey (title, map, pause and in-level).

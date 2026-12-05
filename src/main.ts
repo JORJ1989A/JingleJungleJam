@@ -67,6 +67,7 @@ class App {
     if (this.input.rebinding || e.repeat) return;
     if (e.code === 'KeyM') { this.audio.init(); this.muted = this.audio.toggleMute(); this.applySettings(); }
     else if (e.code === 'KeyF') this.toggleFullscreen();
+    else if (e.code === 'KeyK' && ['title', 'map', 'pause', 'play'].includes(this.state)) { this.save.settings.clay = !this.save.settings.clay; writeSave(this.save); this.applySettings(); if (this.state === 'title') this.ui.title(); else if (this.state === 'map') this.ui.map(Math.min(this.save.unlocked, LEVELS.length - 1)); else if (this.state === 'pause') this.ui.pause(); else this.game?.toast(this.save.settings.clay ? 'Claymation on' : 'Claymation off'); }
     else if (e.code === 'F3') { e.preventDefault(); this.save.settings.showFps = !this.save.settings.showFps; writeSave(this.save); this.applySettings(); }
     else if (e.code === 'KeyR' && this.state === 'pause') this.startLevel(this.levelIdx);
     else if ((e.code === 'Enter' || e.code === 'Space') && this.state === 'results' && this.levelIdx < LEVELS.length - 1) { e.preventDefault(); this.startLevel(this.levelIdx + 1); }

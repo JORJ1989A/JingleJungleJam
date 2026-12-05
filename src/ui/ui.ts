@@ -24,11 +24,12 @@ export class UI {
 
   clear() { this.root.innerHTML = ''; }
   show(el: HTMLElement) { this.clear(); if (el.classList.contains('overlay')) { el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); } this.root.appendChild(el); const f = el.querySelector<HTMLElement>('.btn.gold, .btn'); if (f && el.classList.contains('overlay') && !el.querySelector('input,select,textarea')) f.focus({ preventScroll: true }); }
+  private clayBtn(redo: () => void) { const on = !!this.save.settings.clay; return this.btn(`🧱 Claymation: ${on ? 'On' : 'Off'}`, on ? 'gold' : 'ghost', () => { this.h.setOpt('clay', !on); redo(); }); }
   private btn(label: string, cls: string, fn: () => void) { const b = $<HTMLButtonElement>(`<button class="btn ${cls}">${label}</button>`); b.onmouseenter = () => this.h.sfx('ui'); b.onclick = () => { this.h.sfx('uiOk'); if (this.save.settings.haptics !== false) try { navigator.vibrate?.(8); } catch { /* ignore */ } fn(); }; return b; }
 
   title() {
     const s = $(`<div class="screen center"><div class="title-logo">Jingle<br><span>Jungle</span> Jam</div><div class="tag">A snowman, an elf, a reindeer and three very different Santas race to rescue the Golden Sleigh Bell.</div></div>`);
-    const row = $('<div></div>'); const started = this.save.unlocked > 0 || Object.keys(this.save.results).length > 0; const go = () => this.h.startLevel(Math.min(this.save.unlocked, LEVELS.length - 1)); row.append(this.btn(started ? '▶ Continue' : '▶ Play', 'gold', () => { if (!this.save.welcomed) { this.save.welcomed = true; this.h.persist(); this.help(go); } else go(); }), this.btn('Levels', 'green', () => this.h.map()), this.btn('Heroes', 'ghost', () => this.h.heroes()), this.btn('How to play', 'ghost', () => this.help(() => this.h.title())), this.btn('Settings', 'ghost', () => this.h.settings()));
+    const row = $('<div></div>'); const started = this.save.unlocked > 0 || Object.keys(this.save.results).length > 0; const go = () => this.h.startLevel(Math.min(this.save.unlocked, LEVELS.length - 1)); row.append(this.btn(started ? '▶ Continue' : '▶ Play', 'gold', () => { if (!this.save.welcomed) { this.save.welcomed = true; this.h.persist(); this.help(go); } else go(); }), this.btn('Levels', 'green', () => this.h.map()), this.btn('Heroes', 'ghost', () => this.h.heroes()), this.clayBtn(() => this.title()), this.btn('How to play', 'ghost', () => this.help(() => this.h.title())), this.btn('Settings', 'ghost', () => this.h.settings()));
     s.appendChild(row); s.appendChild($('<div class="help" style="position:static;margin-top:3vh">Arrows/WASD move · Space jump · Shift roll · C special · ↓ in air = ground pound · Tab swap partner · Esc pause · Gamepad supported</div>'));
     this.show(s);
   }
@@ -80,7 +81,7 @@ export class UI {
         b.title = l.blurb; b.onmouseenter = () => this.h.sfx('ui'); b.onclick = () => { this.h.sfx('uiOk'); this.h.startLevel(i); }; col.appendChild(b); });
       worlds.appendChild(col);
     }
-    s.appendChild(worlds); const foot = $('<div></div>'); foot.append(this.btn('◀ Title', 'ghost', () => this.h.title()), this.btn('Heroes', 'green', () => this.h.heroes()), this.btn('Settings', 'ghost', () => this.h.settings())); s.appendChild(foot); this.show(s);
+    s.appendChild(worlds); const foot = $('<div></div>'); foot.append(this.btn('◀ Title', 'ghost', () => this.h.title()), this.btn('Heroes', 'green', () => this.h.heroes()), this.clayBtn(() => this.map(nextIdx)), this.btn('Settings', 'ghost', () => this.h.settings())); s.appendChild(foot); this.show(s);
   }
 
   buildHud() {
@@ -124,7 +125,7 @@ export class UI {
     const s = $('<div class="screen center overlay"><div class="panel" style="min-width:min(90vw,420px)"><h2>Paused</h2></div></div>'); const p = s.firstElementChild as HTMLElement;
     const keys = this.save.settings.keys; const kn = (a: Action) => keys[a].map(keyName).filter((v, i, a) => a.indexOf(v) === i).join(' or ');
     p.appendChild($(`<div style="text-align:left;font-size:13px;opacity:.85;margin:0 0 1.2vh;line-height:1.6">Move <b>${kn('left')}</b> · <b>${kn('right')}</b> · Jump <b>${kn('jump')}</b> · Roll <b>${kn('roll')}</b> · Special <b>${kn('special')}</b><br>Pound <b>${kn('down')}</b> in air · Drop through platforms <b>${kn('down')}+${kn('jump')}</b> · Swap <b>${kn('swap')}</b><br>Hotkeys: <b>R</b> restart · <b>M</b> mute · <b>F</b> fullscreen · <b>F3</b> FPS</div>`));
-    for (const [l, c, f] of [['▶ Resume', 'gold', this.h.resume], ['↻ Restart level', 'green', this.h.restart], ['? How to play', 'ghost', () => this.help(() => this.pause())], ['⚙ Settings', 'ghost', this.h.settings], ['⌂ Quit to map', 'ghost', this.h.quit]] as [string, string, () => void][]) { const d = $('<div></div>'); d.appendChild(this.btn(l, c, f)); p.appendChild(d); }
+    for (const [l, c, f] of [['▶ Resume', 'gold', this.h.resume], ['↻ Restart level', 'green', this.h.restart], ['? How to play', 'ghost', () => this.help(() => this.pause())], ['⚙ Settings', 'ghost', this.h.settings], [`🧱 Claymation: ${this.save.settings.clay ? 'On' : 'Off'}`, this.save.settings.clay ? 'gold' : 'ghost', () => { this.h.setOpt('clay', !this.save.settings.clay); this.pause(); }], ['⌂ Quit to map', 'ghost', this.h.quit]] as [string, string, () => void][]) { const d = $('<div></div>'); d.appendChild(this.btn(l, c, f)); p.appendChild(d); }
     this.show(s);
   }
   gameOver() { const s = $('<div class="screen center overlay"><div class="panel"><h2>Out of lives!</h2><p>The Coal Crew cackles. Try again?</p></div></div>'); const p = s.firstElementChild!; p.append(this.btn('↻ Try again', 'gold', this.h.restart), this.btn('⌂ Map', 'ghost', this.h.quit)); this.show(s); }
