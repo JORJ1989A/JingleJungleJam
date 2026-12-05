@@ -57,6 +57,7 @@ class App {
 
   private applySettings() {
     unlockFlags.all = !!this.save.settings.unlockAll;
+    { const was = this.renderer.clay, on = !!this.save.settings.clay; this.renderer.setClay(on); if (was !== on && this.game && (this.state === 'play' || this.state === 'pause' || this.state === 'settings')) this.renderer.loadLevel(this.game.level, this.save.lead, this.save.partner); }
     const s = this.save.settings; this.renderer.reduceFlash = s.reduceFlash; this.renderer.shakeScale = s.shake ? 1 : 0; this.renderer.zoom = s.zoom;
     const z = String(s.textSize ?? 1); for (const id of ['ui', 'hud']) { const e = document.getElementById(id); if (e) (e.style as CSSStyleDeclaration & { zoom: string }).zoom = z; }
     if (this.overlay) this.overlay.style.display = s.showFps || this.muted ? 'block' : 'none';

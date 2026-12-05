@@ -12,7 +12,7 @@ export const DEFAULT_KEYS: Record<Action, string[]> = {
 export interface LevelResult { ornaments: number; letters: number; time: number; candy: number; secrets: number; perfect: boolean; rank?: string; }
 export interface SaveData {
   version: 1; unlocked: number; results: Record<string, LevelResult>; lead: HeroId; partner: HeroId;
-  settings: { quality: 'potato' | 'low' | 'medium' | 'high' | 'ultra' | 'super'; gfx?: number; touch?: 'auto' | 'on' | 'off'; mobileInit?: boolean; music: number; sfx: number; keys: Record<Action, string[]>; shake: boolean; reduceFlash: boolean; showFps: boolean; zoom: number; autoQuality: boolean; difficulty?: 'relaxed' | 'normal' | 'hard'; practice?: boolean; textSize?: number; fpsCap?: 0 | 30; haptics?: boolean; unlockAll?: boolean };
+  settings: { quality: 'potato' | 'low' | 'medium' | 'high' | 'ultra' | 'super'; gfx?: number; touch?: 'auto' | 'on' | 'off'; mobileInit?: boolean; music: number; sfx: number; keys: Record<Action, string[]>; shake: boolean; reduceFlash: boolean; showFps: boolean; zoom: number; autoQuality: boolean; difficulty?: 'relaxed' | 'normal' | 'hard'; practice?: boolean; textSize?: number; fpsCap?: 0 | 30; haptics?: boolean; unlockAll?: boolean; clay?: boolean };
   stats?: Record<string, { plays: number; clears: number }>;
   heroesSeen: boolean;
   /** Tutorial tips already shown (never repeated). */ seenHints?: string[];
