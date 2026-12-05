@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mat, glowTex } from './materials';
 import type { HeroId } from '../sim/types';
+import { buildToyHero } from './heroes3';
 
 type G = THREE.Group;
 export interface Extra { armL: G; armR: G; legL: G; legR: G; height: number; ball?: THREE.Object3D }
@@ -113,7 +114,7 @@ export function buildExtraHero(id: HeroId, body: G, head: G): Extra {
       for (const s of [-1, 1]) { const h = new THREE.Group(); h.add(at(cone(0.09, 0.5, dark, 8), 0, 0.2, 0), at(cone(0.07, 0.35, dark, 8), 0.12, 0.5, 0).rotateZ(-0.7)); h.position.set(-0.05, 0.25, s * 0.2); h.rotation.x = s * 0.4; head.add(h); head.add(at(sc(sph(0.12, straw, 8, 6), 1.2, 0.5, 0.7), -0.15, 0.1, s * 0.4)); }
       armL = limb(0.7, 0.09, straw, 0, 1.2, 0.55, dark); armR = limb(0.7, 0.09, straw, 0, 1.2, -0.55, dark); legL = limb(0.65, 0.11, straw, 0, 0.65, 0.25, dark); legR = limb(0.65, 0.11, straw, 0, 0.65, -0.25, dark); body.add(at(cone(0.1, 0.3, straw, 6), -0.7, 0.9, 0).rotateZ(Math.PI / 2 + 0.3)); height = 2.4; break;
     }
-    default: armL = armR = legL = legR = new THREE.Group();
+    default: return buildToyHero(id, body, head);
   }
   return { armL, armR, legL, legR, height, ball };
 }

@@ -1,6 +1,6 @@
 import type { HeroId } from './types';
 
-export type SpecialKind = 'roll' | 'dash' | 'hook' | 'throw' | 'spin' | 'quake' | 'blast';
+export type SpecialKind = 'roll' | 'dash' | 'hook' | 'throw' | 'spin' | 'quake' | 'blast' | 'leap';
 
 export interface HeroDef {
   id: HeroId; name: string; title: string; blurb: string; special: string; passive: string;
@@ -10,7 +10,7 @@ export interface HeroDef {
   kind: SpecialKind; spT: number; spS: number; spCd: number; perk: Partial<Mods>;
 }
 
-export const HERO_IDS: HeroId[] = ['frosty', 'elf', 'reindeer', 'mallsanta', 'realsanta', 'fatman', 'crumb', 'nutcracker', 'waddles', 'bruno', 'halo', 'cinder', 'tintin', 'flurry', 'shelfie', 'yule'];
+export const HERO_IDS: HeroId[] = ['frosty', 'elf', 'reindeer', 'mallsanta', 'realsanta', 'fatman', 'crumb', 'nutcracker', 'waddles', 'bruno', 'halo', 'cinder', 'tintin', 'flurry', 'shelfie', 'yule', 'lumi', 'fiddle', 'molar', 'nugget', 'daisy', 'pounce', 'jester', 'dotty', 'blizzo', 'choo', 'dusty', 'finch', 'dolly', 'sinker', 'tinsel', 'stag'];
 
 export const HEROES: Record<HeroId, HeroDef> = {
   frosty: { id: 'frosty', name: 'Frosty', title: 'The Snowman', blurb: 'Round, rolling and unstoppable. Becomes a giant snowball.',
@@ -72,6 +72,70 @@ export const HEROES: Record<HeroId, HeroDef> = {
     special: 'Horn Charge: a long smashing dash', passive: 'Bounces 20% higher off foes', partnerPerk: '10% faster running and a stronger pound',
     speed: 8.8, jumpV: 15, gravity: 38, rollSpeed: 15, rollTime: 0.5, doubleJump: false, glide: false, floaty: false, bounceMul: 1.2, knockResist: false, poundRadius: 2.6, w: 1.1, h: 1.7,
     kind: 'dash', spT: 0.6, spS: 20, spCd: 1.3, perk: { speed: 1.1, poundMul: 1.15 } },
+  lumi: { id: 'lumi', name: 'Lumi', title: 'The Lantern Fawn', blurb: 'A gentle fawn who carries a glowing lantern. Light bursts push foes away.',
+    special: 'Lantern Burst: a bright shockwave in front of you', passive: 'Double jump', partnerPerk: 'Jumps 6% higher',
+    speed: 8.8, jumpV: 15, gravity: 36, rollSpeed: 14, rollTime: 0.5, doubleJump: true, glide: false, floaty: false, bounceMul: 1, knockResist: false, poundRadius: 2.6, w: 0.9, h: 1.7,
+    kind: 'blast', spT: 0, spS: 3.0, spCd: 0.8, perk: { jump: 1.06 } },
+  fiddle: { id: 'fiddle', name: 'Fiddlesticks', title: 'The Fiddling Snowman', blurb: 'A cheerful snowman who plays a fiddle. His notes bounce off foes.',
+    special: 'Fiddle Note: throw a bouncing music note, quick recharge', passive: 'Bounces 10% higher off foes', partnerPerk: 'Candy magnet',
+    speed: 7.8, jumpV: 15, gravity: 38, rollSpeed: 13.5, rollTime: 0.55, doubleJump: false, glide: false, floaty: false, bounceMul: 1.1, knockResist: false, poundRadius: 2.4, w: 1.1, h: 1.8,
+    kind: 'throw', spT: 0, spS: 15, spCd: 0.4, perk: { magnet: 3 } },
+  molar: { id: 'molar', name: 'Molar', title: 'The Dentist Elf', blurb: 'A tiny elf with a head mirror and a very steady hand. Great with hooks.',
+    special: 'Spy Mirror: swing to a hook anchor, or air-dash', passive: 'Double jump', partnerPerk: 'Jumps 8% higher',
+    speed: 8.6, jumpV: 15.2, gravity: 38, rollSpeed: 14, rollTime: 0.5, doubleJump: true, glide: false, floaty: false, bounceMul: 1, knockResist: false, poundRadius: 2.0, w: 0.85, h: 1.5,
+    kind: 'hook', spT: 0.28, spS: 17, spCd: 0.85, perk: { jump: 1.08 } },
+  nugget: { id: 'nugget', name: 'Nugget', title: 'The Prospector', blurb: 'A loud, bearded prospector with a mighty pickaxe. Smashes the ground.',
+    special: 'Pick Smash: a big shockwave', passive: 'Cannot be knocked back', partnerPerk: 'Bigger ground pound',
+    speed: 7.4, jumpV: 14.6, gravity: 41, rollSpeed: 13, rollTime: 0.6, doubleJump: false, glide: false, floaty: false, bounceMul: 1, knockResist: true, poundRadius: 3.6, w: 1.3, h: 1.9,
+    kind: 'quake', spT: 0, spS: 3.6, spCd: 1.1, perk: { poundMul: 1.3 } },
+  daisy: { id: 'daisy', name: 'Daisy', title: 'The Kind Doe', blurb: 'A graceful doe with a flower in her ear. Quick dash and a double jump.',
+    special: 'Meadow Dash: a quick, light dash', passive: 'Double jump', partnerPerk: '10% faster running',
+    speed: 9.2, jumpV: 15, gravity: 36, rollSpeed: 14.5, rollTime: 0.45, doubleJump: true, glide: false, floaty: false, bounceMul: 1, knockResist: false, poundRadius: 2.2, w: 0.9, h: 1.9,
+    kind: 'dash', spT: 0.35, spS: 19, spCd: 0.8, perk: { speed: 1.1 } },
+  pounce: { id: 'pounce', name: 'Sir Pounce', title: 'The Winged Lion', blurb: 'A noble lion with great white wings. Glides and floats.',
+    special: 'Wing Spin: a hovering wing spin', passive: 'Glide and floaty fall', partnerPerk: '25% longer safety after a hit',
+    speed: 8.2, jumpV: 15.4, gravity: 32, rollSpeed: 14, rollTime: 0.5, doubleJump: false, glide: true, floaty: true, bounceMul: 1, knockResist: false, poundRadius: 2.6, w: 1.2, h: 2.0,
+    kind: 'spin', spT: 0.55, spS: 0, spCd: 0.9, perk: { invuln: 1.25 } },
+  jester: { id: 'jester', name: 'Jester Jack', title: 'The Jack-in-the-Box', blurb: 'A springy fellow who pops up high. Sad face, big bounce.',
+    special: 'Spring Pop: a very high spring jump', passive: 'Bounces 25% higher off foes', partnerPerk: 'Jumps 8% higher',
+    speed: 7.6, jumpV: 15, gravity: 38, rollSpeed: 13, rollTime: 0.5, doubleJump: false, glide: false, floaty: false, bounceMul: 1.25, knockResist: false, poundRadius: 2.4, w: 1.1, h: 2.2,
+    kind: 'leap', spT: 0, spS: 22, spCd: 1.1, perk: { jump: 1.08 } },
+  dotty: { id: 'dotty', name: 'Dotty', title: 'The Spotted Elephant', blurb: 'Big, gentle and covered in polka dots. Her stomp shakes the ground.',
+    special: 'Dot Stomp: a huge shockwave', passive: 'Cannot be knocked back', partnerPerk: 'Bigger ground pound',
+    speed: 7.0, jumpV: 14.4, gravity: 44, rollSpeed: 12.5, rollTime: 0.6, doubleJump: false, glide: false, floaty: false, bounceMul: 1, knockResist: true, poundRadius: 4.2, w: 1.5, h: 2.0,
+    kind: 'quake', spT: 0, spS: 4.8, spCd: 1.4, perk: { poundMul: 1.4 } },
+  blizzo: { id: 'blizzo', name: 'Blizzo', title: 'The Snow Yeti', blurb: 'A huge, grumpy yeti who is secretly very kind. Charges straight ahead.',
+    special: 'Yeti Rush: a long smashing charge', passive: 'Cannot be knocked back and bounces 10% higher', partnerPerk: 'Bigger ground pound and 5% faster',
+    speed: 8.0, jumpV: 14.8, gravity: 40, rollSpeed: 14, rollTime: 0.6, doubleJump: false, glide: false, floaty: false, bounceMul: 1.1, knockResist: true, poundRadius: 3.4, w: 1.5, h: 2.0,
+    kind: 'dash', spT: 0.6, spS: 18, spCd: 1.2, perk: { poundMul: 1.2, speed: 1.05 } },
+  choo: { id: 'choo', name: 'Choo-Choo Corners', title: 'The Square-Wheeled Train', blurb: 'A little train with square wheels. Bumps along, then barrels through.',
+    special: 'Barrel Roll: a long, invincible roll', passive: 'Bounces 15% higher off foes', partnerPerk: 'Rolls last 25% longer',
+    speed: 8.4, jumpV: 14.6, gravity: 40, rollSpeed: 15.5, rollTime: 0.5, doubleJump: false, glide: false, floaty: false, bounceMul: 1.15, knockResist: false, poundRadius: 2.4, w: 1.4, h: 1.6,
+    kind: 'roll', spT: 1.0, spS: 17, spCd: 1.8, perk: { roll: 1.25 } },
+  dusty: { id: 'dusty', name: 'Dusty', title: 'The Cowboy on an Ostrich', blurb: 'A cowboy riding a very fast ostrich. Hard to stop.',
+    special: 'Rodeo Charge: a long fast dash', passive: 'Extra fast', partnerPerk: '10% faster running',
+    speed: 9.8, jumpV: 14.8, gravity: 38, rollSpeed: 15.5, rollTime: 0.5, doubleJump: false, glide: false, floaty: false, bounceMul: 1, knockResist: false, poundRadius: 2.2, w: 1.2, h: 2.2,
+    kind: 'dash', spT: 0.5, spS: 20, spCd: 1.0, perk: { speed: 1.1 } },
+  finch: { id: 'finch', name: 'Finch', title: 'The Bird-Fish', blurb: 'Half bird, half fish, all confused. Glides and darts.',
+    special: 'Splash Dart: a very quick dash', passive: 'Glide and floaty fall', partnerPerk: 'Jumps 6% higher',
+    speed: 8.6, jumpV: 15.2, gravity: 32, rollSpeed: 14, rollTime: 0.45, doubleJump: false, glide: true, floaty: true, bounceMul: 1, knockResist: false, poundRadius: 2.0, w: 0.95, h: 1.5,
+    kind: 'dash', spT: 0.22, spS: 23, spCd: 0.6, perk: { jump: 1.06 } },
+  dolly: { id: 'dolly', name: 'Dolly Dot', title: 'The Rag Doll', blurb: 'A patched rag doll with yarn pigtails. Spins and twirls.',
+    special: 'Pigtail Twirl: a hovering spin', passive: 'Double jump', partnerPerk: '25% longer safety after a hit',
+    speed: 8.3, jumpV: 15, gravity: 36, rollSpeed: 13.5, rollTime: 0.5, doubleJump: true, glide: false, floaty: false, bounceMul: 1, knockResist: false, poundRadius: 2.2, w: 0.9, h: 1.9,
+    kind: 'spin', spT: 0.5, spS: 0, spCd: 0.9, perk: { invuln: 1.25 } },
+  sinker: { id: 'sinker', name: 'Sinker', title: 'The Leaky Toy Boat', blurb: 'A little boat that cannot stay afloat. Splashes everyone nearby.',
+    special: 'Big Splash: a wide splash shockwave', passive: 'Floaty fall', partnerPerk: 'Candy magnet',
+    speed: 7.8, jumpV: 15, gravity: 34, rollSpeed: 13.5, rollTime: 0.55, doubleJump: false, glide: false, floaty: true, bounceMul: 1, knockResist: false, poundRadius: 3.2, w: 1.3, h: 1.7,
+    kind: 'blast', spT: 0, spS: 3.6, spCd: 1.0, perk: { magnet: 3 } },
+  tinsel: { id: 'tinsel', name: 'Foreman Tinsel', title: 'The Workshop Foreman', blurb: 'A strict elf with a clipboard. Throws paperwork very quickly.',
+    special: 'Paperwork: throw a clipboard, quick recharge', passive: 'Bounces 10% higher off foes', partnerPerk: 'Candy magnet',
+    speed: 8.2, jumpV: 15, gravity: 38, rollSpeed: 14, rollTime: 0.5, doubleJump: false, glide: false, floaty: false, bounceMul: 1.1, knockResist: false, poundRadius: 2.4, w: 1.0, h: 1.8,
+    kind: 'throw', spT: 0, spS: 16, spCd: 0.35, perk: { magnet: 3 } },
+  stag: { id: 'stag', name: 'Coach Stag', title: 'The Games Coach', blurb: 'A whistle-blowing coach with huge antlers. Always training.',
+    special: 'Sprint Drill: a fast, long dash', passive: 'Extra fast', partnerPerk: '8% faster running',
+    speed: 9.4, jumpV: 15, gravity: 38, rollSpeed: 15, rollTime: 0.5, doubleJump: false, glide: false, floaty: false, bounceMul: 1, knockResist: false, poundRadius: 2.4, w: 1.1, h: 2.0,
+    kind: 'dash', spT: 0.5, spS: 20, spCd: 0.9, perk: { speed: 1.08 } },
 };
 
 export interface Mods { speed: number; jump: number; roll: number; invuln: number; magnet: number; poundMul: number; bounce: number; }

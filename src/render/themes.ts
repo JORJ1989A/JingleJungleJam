@@ -32,8 +32,8 @@ function pine(rng: Rng, scale: number, col = 0x1f7a4d) {
   const g = new THREE.Group(), m = mat(col, { rough: 0.9, flat: true });
   for (let i = 0; i < 4; i++) {
     const R = 1.6 - i * 0.28, H = 1.9, y0 = 1.6 + i * 1.15; const c = cone(R, H, m, 7); c.position.y = y0; g.add(c);
-    // snow cap hugs the upper half of the tier (same slope, 5% wider, polygon offset) so no white skirt pokes out underneath
-    const s = cone(R * 0.5 * 1.05, H * 0.5, pineSnow, 7); s.position.y = y0 + H * 0.25 + 0.02; g.add(s);
+    // snow stays on the very top only: a cap on every tier showed as a white band under the tier above
+    if (i === 3) { const cap = H * 0.3; const s = cone(R * 0.3 * 1.05, cap, pineSnow, 7); s.position.y = y0 + H / 2 - cap / 2 + 0.02; g.add(s); } // only the top tier shows a snow tip; lower tiers keep clean green edges
   }
   g.add(P(cyl(0.25, 0.3, 1.4, mat(0x5a3a1d), 6), 0, 0.7, 0)); g.scale.setScalar(scale * rng.range(0.85, 1.15)); return g;
 }

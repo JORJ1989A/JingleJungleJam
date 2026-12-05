@@ -57,3 +57,8 @@ Crumb (gingerbread runner, Sugar Sprint dash), Colonel Crack (nutcracker, Crack 
 - Every hero now grows thousands of instanced surface details: fur and felt tufts, knit bumps, feathers, straw blades, sugar crystals, scales, snowflakes, brass studs and glitter, placed over the body and head (`src/render/heroFine.ts`). Faces are kept clear.
 - Counts scale with the graphics mode. Average per hero: Potato 105, Medium 423, High about 1,270, Ultra 4,225, Supercomputer 8,450, on top of about 42 hand-built parts. At Ultra that is about 100x the previous detail. Heroes rebuild automatically when you change the mode.
 - Measured in headless Chrome only. Frame cost on real hardware is unmeasured (the extra detail is instanced and only the lead and partner are drawn).
+
+## Toyland heroes (16 original look-alikes) + fixes
+- 16 new heroes (32 total), original designs with new names: lumi, fiddle, molar, nugget, daisy, pounce, jester, dotty, blizzo, choo, dusty, finch, dolly, sinker, tinsel, stag. New `leap` special.
+- Fix: rolling/snowball hero pivot now centred on the body so it no longer sinks into the platform.
+- Fix: white bands under pine tiers; snow only caps the top tier.

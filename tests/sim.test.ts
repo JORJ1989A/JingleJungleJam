@@ -192,9 +192,9 @@ describe('feel and safety-net improvements', () => {
   });
 });
 
-describe('all sixteen heroes', () => {
-  it('has sixteen unique heroes with sane stats', () => {
-    expect(HERO_IDS.length).toBe(16); expect(new Set(HERO_IDS).size).toBe(16);
+describe('all heroes', () => {
+  it('has 32 unique heroes with sane stats', () => {
+    expect(HERO_IDS.length).toBe(32); expect(new Set(HERO_IDS).size).toBe(32);
   });
   for (const hero of HERO_IDS) {
     it(`${hero} runs, jumps, uses their special and partners without NaN`, () => {
@@ -242,7 +242,7 @@ describe('determinism, saves and budgets', () => {
       for (let i = 0; i < 60 * 150 && g.state === 'playing'; i++) g.step(1 / 60, bot(g));
       if (g.state === 'complete') cleared++;
     }
-    expect(cleared).toBeGreaterThanOrEqual(12);
+    expect(cleared).toBeGreaterThanOrEqual(22);
   });
 });
 

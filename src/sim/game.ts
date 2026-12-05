@@ -162,6 +162,7 @@ export class Game {
         if (!p.onGround) { p.pounding = true; p.vy = -38; p.vx *= 0.2; }
         else { this.radial(p.x, p.y + 0.4, h.spS, true); this.shake = Math.max(this.shake, 0.9); this.emit('quake', p.x, p.y, 0); this.breakBrittleNear(p.x, p.y, h.spS); p.specialCd = h.spCd; }
         break;
+      case 'leap': p.vy = h.spS; p.onGround = false; p.standing = null; p.jumping = true; p.specialCd = h.spCd; this.emit('special', p.x, p.y, 0); break;
       case 'blast': this.radial(p.x + p.facing * 1.2, p.y + 0.9, h.spS, true); this.shake = Math.max(this.shake, 0.5); this.emit('quake', p.x + p.facing * 1.2, p.y, 0); this.breakBrittleNear(p.x, p.y, h.spS); p.specialCd = h.spCd; break;
     }
     void h; void inp;
