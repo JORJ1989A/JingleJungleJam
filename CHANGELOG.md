@@ -32,3 +32,10 @@ Some of these are very small details, and a few overlap with the shared face ite
 
 UI: every corner is square (global rule), iOS system font stack, system blue/green/red/yellow, translucent blurred materials, hairline borders, flat buttons, iOS-style switches and sliders.
 Grade: tone curve softened so snow no longer blows out.
+
+# Map detail and graphics modes
+- Six graphics modes: Potato, Low, Medium, High (3x map detail), Ultra (10x, the default), Supercomputer (20x). Each sets resolution scale, shadow size, post-processing, anti-aliasing, particles and map detail.
+- Map detail: scenery density now scales with the mode, plus a new detail layer (ground sheet, thousands of instanced pebbles, crystals, sprinkles and candles, twinkling fairy lights, layered mountain ridges). Sparse foreground framing is not multiplied so it can't block the camera.
+- World map screen: per-world icon, colour and cleared progress bar; panels fit their content so the scene shows through.
+- Auto-lower graphics now steps down one mode at a time. Existing saves move to Ultra once.
+- Not verified: frame rate on real hardware (headless Chrome uses a software renderer), so Ultra and Supercomputer may be heavy on weaker machines.

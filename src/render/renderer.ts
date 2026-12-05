@@ -8,7 +8,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mat, noiseTex, stripeTex, crackTex, glowTex, arrowTex } from './materials';
 import * as M from './models';
-import { THEMES, skyFor } from './themes';
+import { THEMES, skyFor, setDetail, addDetailLayer } from './themes';
 import type { ThemeCfg } from './themes';
 import { Particles, Ambient, Rings } from './fx';
 import { Rng } from '../sim/rng';
@@ -33,11 +33,21 @@ const GRADE = {
 const angleLerp = (a: number, b: number, t: number) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * t; };
 const D = 5; // platform z-depth
 
-export type Quality = 'high' | 'medium' | 'low';
+export type Quality = 'potato' | 'low' | 'medium' | 'high' | 'ultra' | 'super';
+export const QUALITY_ORDER: Quality[] = ['potato', 'low', 'medium', 'high', 'ultra', 'super'];
+interface QCfg { pr: number; shadow: number; post: boolean; bloom: boolean; smaa: boolean; ambient: number; detail: number }
+const QCFG: Record<Quality, QCfg> = {
+  potato: { pr: 0.6, shadow: 0, post: false, bloom: false, smaa: false, ambient: 0, detail: 0.25 },
+  low: { pr: 1, shadow: 0, post: false, bloom: false, smaa: false, ambient: 200, detail: 0.5 },
+  medium: { pr: 1.25, shadow: 1024, post: true, bloom: true, smaa: false, ambient: 1, detail: 1 },
+  high: { pr: 2, shadow: 2048, post: true, bloom: true, smaa: true, ambient: 1, detail: 3 },
+  ultra: { pr: 2, shadow: 4096, post: true, bloom: true, smaa: true, ambient: 1, detail: 10 },
+  super: { pr: 3, shadow: 4096, post: true, bloom: true, smaa: true, ambient: 1.5, detail: 20 },
+};
 
 export class GameRenderer {
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera: THREE.PerspectiveCamera; composer: EffectComposer; bloom: UnrealBloomPass; grade: ShaderPass; smaa: SMAAPass;
-  hemi = new THREE.HemisphereLight(); sun = new THREE.DirectionalLight(); quality: Quality = 'high';
+  hemi = new THREE.HemisphereLight(); sun = new THREE.DirectionalLight(); quality: Quality = 'ultra';
   levelGroup = new THREE.Group(); decor = new THREE.Group(); dyn = new THREE.Group();
   particles = new Particles(1400, false); sparkles = new Particles(900, true); ambient = new Ambient(900); rings = new Rings();
   rigs = new Map<HeroId, M.Rig>(); partnerKey: HeroId | null = null;
@@ -67,14 +77,16 @@ export class GameRenderer {
   }
 
   setQuality(q: Quality) {
-    this.quality = q; this.renderer.shadowMap.enabled = q !== 'low'; this.sun.castShadow = q !== 'low';
-    this.sun.shadow.mapSize.set(q === 'high' ? 2048 : 1024, q === 'high' ? 2048 : 1024); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null;
-    this.bloom.enabled = q !== 'low'; this.smaa.enabled = q === 'high'; this.resize();
-    this.ambient.mesh.geometry.setDrawRange(0, q === 'low' ? 200 : this.theme.particle.count);
+    const c = QCFG[q], was = this.quality; this.quality = q; setDetail(c.detail);
+    this.renderer.shadowMap.enabled = c.shadow > 0; this.sun.castShadow = c.shadow > 0;
+    if (c.shadow) { this.sun.shadow.mapSize.set(c.shadow, c.shadow); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
+    this.bloom.enabled = c.bloom; this.smaa.enabled = c.smaa; this.resize();
+    this.ambient.mesh.geometry.setDrawRange(0, Math.floor(c.ambient > 1 ? this.theme.particle.count * c.ambient : c.ambient === 1 ? this.theme.particle.count : c.ambient));
+    if (was !== q && this.mode === 'backdrop') this.showBackdrop(this.themeId, this.backdropHero);
   }
   resize() {
     const w = this.canvas.clientWidth || window.innerWidth, h = this.canvas.clientHeight || window.innerHeight;
-    const pr = Math.min(window.devicePixelRatio || 1, this.quality === 'high' ? 2 : this.quality === 'medium' ? 1.25 : 1);
+    const pr = Math.min(window.devicePixelRatio || 1, QCFG[this.quality].pr);
     this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(pr); this.composer.setSize(w, h);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     const s = Math.min(1, w / 1280); for (const p of [this.particles, this.sparkles]) p.mat.uniforms.scale.value = h * pr * 0.55 * (0.8 + 0.2 * s);
@@ -85,7 +97,7 @@ export class GameRenderer {
     this.scene.background = skyFor(t); this.scene.fog = new THREE.Fog(t.fog, t.fogNear, t.fogFar);
     this.hemi.color.setHex(t.hemi[0]); this.hemi.groundColor.setHex(t.hemi[1]); this.hemi.intensity = t.hemi[2];
     this.sun.color.setHex(t.sun[0]); this.sun.intensity = t.sun[1]; this.bloom.strength = t.bloom; this.renderer.toneMappingExposure = t.exposure;
-    this.ambient.configure(t.particle.color, t.particle.size, t.particle.vy, t.particle.vx, t.particle.additive, this.quality === 'low' ? 200 : t.particle.count);
+    this.ambient.configure(t.particle.color, t.particle.size, t.particle.vy, t.particle.vx, t.particle.additive, Math.floor(QCFG[this.quality].ambient > 1 ? t.particle.count * QCFG[this.quality].ambient : QCFG[this.quality].ambient === 1 ? t.particle.count : QCFG[this.quality].ambient));
   }
   private clear(g: THREE.Object3D) {
     for (const c of [...g.children]) { g.remove(c); c.traverse(o => { const m = o as THREE.Mesh; if (m.geometry && !(m.geometry as THREE.BufferGeometry & { userData: { keep?: boolean } }).userData?.keep) { /* shared geos are re-uploaded on demand */ m.geometry.dispose?.(); } }); }
@@ -102,7 +114,7 @@ export class GameRenderer {
   // ---------------------------------------------------------------- backdrop (menus)
   showBackdrop(theme: ThemeId, hero: HeroId) {
     this.resetEntities(); this.setTheme(theme); this.mode = 'backdrop'; this.heroFocus = false; this.cycle = false; this.cycleT = 0; this.backdropHero = hero; this.levelRef = null;
-    const rng = new Rng(77); this.theme.build(this.decor, 140, rng, this.animated);
+    const rng = new Rng(77); this.theme.build(this.decor, 140, rng, this.animated); addDetailLayer(this.decor, 140, rng, this.theme, this.animated);
     const ped = new THREE.Group(); const topC = this.theme.top;
     const base = new THREE.Mesh(new RoundedBoxGeometry(60, 1.2, 8, 3, 0.3), mat(this.theme.side, { rough: 0.9, map: noiseTex(this.theme.side, 20, 5) })); base.position.set(0, -0.6, 0); base.receiveShadow = true; ped.add(base);
     const cap = new THREE.Mesh(new RoundedBoxGeometry(60.4, 0.5, 8.4, 3, 0.2), mat(topC, { rough: 0.8 })); cap.position.set(0, 0.0, 0); cap.receiveShadow = true; ped.add(cap); ped.position.x = 5;
@@ -115,7 +127,7 @@ export class GameRenderer {
   loadLevel(level: Level, hero: HeroId, partner: HeroId) {
     this.resetEntities(); const def = level.def; this.setTheme(def.theme); this.mode = 'game'; this.levelRef = level; this.partnerKey = partner; void hero;
     const rng = new Rng(def.seed ^ 0x9e3779b9); const T = this.theme;
-    T.build(this.decor, level.width, rng, this.animated);
+    T.build(this.decor, level.width, rng, this.animated); addDetailLayer(this.decor, level.width, rng, T, this.animated);
     const abyss = new THREE.Mesh(new THREE.PlaneGeometry(level.width + 600, 400), mat(T.abyss, { rough: 1, emissive: T.abyss, ei: 0.2 })); abyss.rotation.x = -Math.PI / 2; abyss.position.set(level.width / 2, -15, -30); this.levelGroup.add(abyss); this.abyssMat = abyss.material as THREE.MeshStandardMaterial;
     for (const p of level.platforms) { const m = this.buildPlatform(p, T, rng); this.platMeshes.set(p.id, m); this.levelGroup.add(m); }
     for (const c of level.crates) { const m = M.buildCrate(); m.position.set(c.x, c.y, 0); this.crateMeshes.set(c.id, m); this.levelGroup.add(m); }
@@ -257,7 +269,7 @@ export class GameRenderer {
     if (this.abyssMat) this.abyssMat.emissiveIntensity = 0.2 + Math.sin(t * 1.3) * 0.08;
     if (this.mode === 'game' && game) this.syncGame(game, dt);
     else if (this.mode === 'backdrop') this.syncBackdrop(dt);
-    if (this.quality === 'low') this.renderer.render(this.scene, this.camera); else this.composer.render(dt);
+    if (!QCFG[this.quality].post) this.renderer.render(this.scene, this.camera); else this.composer.render(dt);
   }
 
   private syncBackdrop(dt: number) {

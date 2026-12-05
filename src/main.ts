@@ -1,4 +1,4 @@
-import { GameRenderer } from './render/renderer';
+import { GameRenderer, QUALITY_ORDER } from './render/renderer';
 import { Input } from './engine/input';
 import { AudioEngine } from './engine/audio';
 import { loadSave, writeSave, defaultSave, DEFAULT_KEYS } from './engine/save';
@@ -107,9 +107,9 @@ class App {
     this.fpsAcc += raw; this.fpsN++;
     if (this.fpsAcc >= 0.5) {
       this.fps = this.fpsN / this.fpsAcc; this.fpsAcc = 0; this.fpsN = 0; this.updateOverlay();
-      if (this.state === 'play' && this.save.settings.autoQuality && this.save.settings.quality !== 'low') {
+      if (this.state === 'play' && this.save.settings.autoQuality && this.save.settings.quality !== 'potato') {
         this.lowT = this.fps < 32 ? this.lowT + 0.5 : 0;
-        if (this.lowT >= 4) { this.lowT = 0; const q = this.save.settings.quality === 'high' ? 'medium' : 'low'; this.save.settings.quality = q; this.renderer.setQuality(q); writeSave(this.save); if (this.ui.hud) { this.ui.hud.toast.textContent = `Lowered graphics to ${q} for smoother play`; this.ui.hud.toast.classList.add('show'); setTimeout(() => this.ui.hud?.toast.classList.remove('show'), 2500); } }
+        if (this.lowT >= 4) { this.lowT = 0; const q = QUALITY_ORDER[Math.max(0, QUALITY_ORDER.indexOf(this.save.settings.quality) - 1)]; this.save.settings.quality = q; this.renderer.setQuality(q); writeSave(this.save); if (this.ui.hud) { this.ui.hud.toast.textContent = `Lowered graphics to ${q} for smoother play`; this.ui.hud.toast.classList.add('show'); setTimeout(() => this.ui.hud?.toast.classList.remove('show'), 2500); } }
       }
     }
     const inp = this.input.frame();
