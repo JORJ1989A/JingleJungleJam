@@ -22,8 +22,8 @@ export class UI {
   constructor(public h: UIHandlers, public save: SaveData) {}
 
   clear() { this.root.innerHTML = ''; }
-  show(el: HTMLElement) { this.clear(); this.root.appendChild(el); }
-  private btn(label: string, cls: string, fn: () => void) { const b = $<HTMLButtonElement>(`<button class="btn ${cls}">${label}</button>`); b.onmouseenter = () => this.h.sfx('ui'); b.onclick = () => { this.h.sfx('uiOk'); fn(); }; return b; }
+  show(el: HTMLElement) { this.clear(); if (el.classList.contains('overlay')) { el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); } this.root.appendChild(el); const f = el.querySelector<HTMLElement>('.btn.gold, .btn'); if (f && el.classList.contains('overlay') && !el.querySelector('input,select,textarea')) f.focus({ preventScroll: true }); }
+  private btn(label: string, cls: string, fn: () => void) { const b = $<HTMLButtonElement>(`<button class="btn ${cls}">${label}</button>`); b.onmouseenter = () => this.h.sfx('ui'); b.onclick = () => { this.h.sfx('uiOk'); if (this.save.settings.haptics !== false) try { navigator.vibrate?.(8); } catch { /* ignore */ } fn(); }; return b; }
 
   title() {
     const s = $(`<div class="screen center"><div class="title-logo">Jingle<br><span>Jungle</span> Jam</div><div class="tag">A snowman, an elf, a reindeer and three very different Santas race to rescue the Golden Sleigh Bell.</div></div>`);
@@ -34,23 +34,27 @@ export class UI {
 
   heroes() {
     const s = $('<div class="screen"></div>'); { const hd = $('<div class="row" style="align-items:center;justify-content:space-between;flex-wrap:nowrap;margin-bottom:.8vh"><h2 style="margin:0">Choose your team</h2></div>'); const bk = this.btn('◀ Back', 'ghost', () => this.h.title()), st = this.btn('▶ Start', 'green', () => { this.h.sfx('uiOk'); this.h.startLevel(Math.min(this.save.unlocked, LEVELS.length - 1)); }); for (const b of [bk, st]) { b.style.minWidth = '0'; b.style.margin = '0'; b.style.fontSize = '16px'; b.style.padding = '.45em 1.2em'; } hd.prepend(bk); hd.append(st); s.appendChild(hd); } const row = $('<div class="row" style="align-items:flex-start;flex:1"></div>');
-    const left = $('<div></div>'); const grid = $('<div class="hero-grid"></div>'); const info = $('<div class="panel info"></div>');
+    const left = $('<div></div>'); const search = $<HTMLInputElement>(`<input class="searchbox" type="search" placeholder="Search ${HERO_IDS.length} heroes" aria-label="Search heroes">`); search.onkeydown = e => e.stopPropagation(); search.onkeyup = e => e.stopPropagation(); let q = ''; search.oninput = () => { q = search.value.trim().toLowerCase(); render(sel); }; const grid = $('<div class="hero-grid"></div>'); const info = $('<div class="panel info"></div>');
     let sel = this.save.lead; const render = (focus: HeroId) => {
       grid.innerHTML = '';
+      let shown = 0;
       for (const id of HERO_IDS) {
+        if (q && !(HEROES[id].name + ' ' + HEROES[id].title).toLowerCase().includes(q)) continue; shown++;
         const d = HEROES[id], c = $(`<div class="card ${id === this.save.lead ? 'lead' : id === this.save.partner ? 'partner' : ''}"><div class="n">${d.name}${id === this.save.lead ? '<span class="badge">LEAD</span>' : ''}${id === this.save.partner ? '<span class="badge p">PARTNER</span>' : ''}</div><div class="t">${d.title}</div></div>`);
         c.onpointerenter = () => { if (sel === id) return; sel = id; this.h.previewHero(id); render(id); };
         c.onclick = () => { this.h.sfx('ui'); if (id === this.save.partner) { this.h.pickPartner(this.save.lead); } this.h.pickLead(id); render(id); };
         c.oncontextmenu = e => { e.preventDefault(); if (id === this.save.lead) this.h.pickLead(this.save.partner); this.h.pickPartner(id); render(id); };
+        c.tabIndex = 0; c.setAttribute('role', 'button'); c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); c.click(); } };
         grid.appendChild(c);
       }
+      if (!shown) grid.appendChild($('<div class="empty">No heroes match that search</div>'));
       const d = HEROES[focus]; const bar = (label: string, v: number) => `<div style="display:flex;align-items:center;gap:8px;font-size:12px"><span style="width:60px;opacity:.8">${label}</span><span style="flex:1;height:8px;border-radius:0;background:rgba(255,255,255,.15);overflow:hidden"><span style="display:block;height:100%;width:${Math.round(Math.max(0.08, Math.min(1, v)) * 100)}%;background:linear-gradient(90deg,#ffd23f,#ff7a1a)"></span></span></div>`;
       const stats = bar('Speed', (d.speed - 6.5) / 3.5) + bar('Jump', (d.jumpV - 13) / 3) + bar('Power', (d.poundRadius - 1.8) / 2.6 + (d.knockResist ? 0.15 : 0)) + bar('Float', (d.glide ? 0.7 : 0) + (d.floaty ? 0.6 : 0) + (d.doubleJump ? 0.8 : 0.1));
       info.innerHTML = `<h2 style="font-size:clamp(20px,2.4vw,32px)">${d.name}</h2><div style="opacity:.8;margin-bottom:.8vh">${d.title}</div><p>${d.blurb}</p><div style="margin:.6vh 0 1vh">${stats}</div><p><b>Special:</b> ${d.special}</p><p><b>Trait:</b> ${d.passive}</p><p><b>As partner:</b> ${d.partnerPerk}</p><p style="opacity:.75;font-size:.9em">Played ${this.save.stats?.[focus]?.plays ?? 0} times · cleared ${this.save.stats?.[focus]?.clears ?? 0} levels</p><div class="row" style="margin-top:1vh" data-k="hb"></div><p style="opacity:.7;font-size:.85em">Tap or click a hero to make them lead. Use the buttons here to pick your partner. Tab (or SWAP) in a level switches heroes.</p>`;
       const hb = info.querySelector('[data-k="hb"]')!; const mk = (label: string, fn: () => void) => { const b = $<HTMLButtonElement>(`<button class="btn ghost" style="font-size:14px;padding:.4em 1em;min-width:0">${label}</button>`); b.onclick = () => { this.h.sfx('uiOk'); fn(); render(focus); }; hb.appendChild(b); };
       mk('Make lead', () => { if (focus === this.save.partner) this.h.pickPartner(this.save.lead); this.h.pickLead(focus); }); mk('Make partner', () => { if (focus === this.save.lead) this.h.pickLead(this.save.partner); this.h.pickPartner(focus); });
     };
-    render(sel); left.append(grid);
+    render(sel); left.append(search, grid);
     row.style.gap = '1.5vw'; left.style.flex = '1'; info.style.maxWidth = 'min(34vw,440px)'; info.style.maxHeight = '72vh'; info.style.overflowY = 'auto'; row.append(left, info); s.appendChild(row);
     const foot = $('<div></div>'); foot.append(this.btn('◀ Back', 'ghost', () => this.h.title()), this.btn('▶ Start', 'green', () => { this.h.sfx('uiOk'); this.h.startLevel(Math.min(this.save.unlocked, LEVELS.length - 1)); }), this.btn('Choose a level', 'gold', () => this.h.map())); s.appendChild(foot); this.show(s);
   }
@@ -137,6 +141,13 @@ export class UI {
     p.appendChild($('<h3 style="margin:1.5vh 0 .5vh">Controls (click to remap)</h3>'));
     for (const a of ACTIONS) { const d = $(`<div class="keyrow"><span>${ACTION_LABEL[a]}</span></div>`); const b = $<HTMLButtonElement>(`<button class="btn ghost" style="font-size:13px;padding:.3em .8em;margin:0">${st.keys[a].map(keyName).join(' / ')}</button>`);
       b.onclick = () => { b.textContent = 'Press a key…'; this.h.rebind(a, () => { b.textContent = st.keys[a].map(keyName).join(' / '); }); }; d.appendChild(b); p.appendChild(d); }
-    const row = $('<div style="margin-top:1.5vh"></div>'); row.append(this.btn('Fullscreen', 'green', () => this.h.fullscreen()), this.btn('Reset keys', 'ghost', () => { this.h.resetKeys(); this.settings(back); }), this.btn('Erase progress', 'ghost', () => { if (confirm('Erase all saved progress?')) { this.h.resetSave(); this.settings(back); } }), this.btn('Done', 'gold', back)); p.appendChild(row); this.show(s);
+    const row = $('<div style="margin-top:1.5vh"></div>'); row.append(this.btn('Fullscreen', 'green', () => this.h.fullscreen()), this.btn('Reset keys', 'ghost', () => { this.h.resetKeys(); this.settings(back); }), this.btn('Erase progress', 'ghost', () => { if (confirm('Erase all saved progress?')) { this.h.resetSave(); this.settings(back); } }), this.btn('Done', 'gold', back)); p.appendChild(row);
+    // iOS-style grouped list: section headers, nav bar with Done, destructive button styling
+    const groups: [string, string][] = [['Graphics quality', 'Graphics'], ['Difficulty', 'Gameplay'], ['Music', 'Audio'], ['Save code', 'Data']];
+    for (const [first, title] of groups) { const el = [...p.querySelectorAll<HTMLElement>('.range')].find(r => r.firstElementChild?.textContent?.startsWith(first)); if (el) el.before($(`<div class="sect">${title}</div>`)); }
+    const ctl = [...p.querySelectorAll('h3')].find(h => h.textContent?.startsWith('Controls')); if (ctl) { ctl.className = 'sect'; ctl.removeAttribute('style'); ctl.textContent = 'Controls (tap to remap)'; }
+    p.querySelectorAll<HTMLElement>('.btn').forEach(b => { if (b.textContent === 'Erase progress') b.classList.add('danger'); });
+    const h2 = p.querySelector('h2')!; const nav = $('<div class="navbar"><span style="width:72px"></span></div>'); h2.removeAttribute('style'); h2.style.flex = '1'; h2.style.textAlign = 'center'; nav.appendChild(h2); const dn = this.btn('Done', 'ghost', back); dn.style.fontWeight = '600'; dn.style.width = '72px'; nav.appendChild(dn); p.prepend(nav);
+    this.show(s);
   }
 }

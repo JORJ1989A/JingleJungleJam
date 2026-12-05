@@ -66,3 +66,7 @@ Crumb (gingerbread runner, Sugar Sprint dash), Colonel Crack (nutcracker, Crack 
 ## Show-inspired batch 2 (16 more original heroes, 48 total)
 - cogsby, twirl, cymbo, patch (toy-shelf), tubby, ripple, jugsy, croak, riffraff (river jug-band), chainsy, scrimp, quill, bowler (carol-style), goggles, puff, glim (suburban-holiday). All original designs with new names.
 - These share one body template with per-hero props and colours, so they are less hand-detailed than the first 32.
+
+## iOS UI pass 2 (87 changes)
+- 78 numbered CSS items (see "iOS pass 2" in src/style.css): safe-area insets, 44px tap targets, focus rings, press states, grouped inset lists, section headers, sheet/toast animations, select chevrons, reduced-motion and high-contrast support, small-screen and landscape fixes. Corners stay square (global radius 0).
+- 9 behaviour changes in src/ui/ui.ts: settings grouped under Graphics/Gameplay/Audio/Data/Controls, sticky nav bar with Done, destructive Erase styling, hero search with empty state, keyboard-activatable hero cards, dialog roles for overlays, auto-focus on menu actions, light tap haptic on buttons.
