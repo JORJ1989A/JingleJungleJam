@@ -23,14 +23,14 @@ export interface SaveData {
 const KEY = 'jingle-jungle-jam-save-v1';
 export function defaultSave(): SaveData {
   return { version: 1, unlocked: 0, results: {}, lead: 'frosty', partner: 'elf', heroesSeen: false,
-    settings: { quality: 'ultra', gfx: 2, music: 0.6, sfx: 0.8, keys: JSON.parse(JSON.stringify(DEFAULT_KEYS)), shake: true, reduceFlash: false, showFps: false, zoom: 1, autoQuality: true, difficulty: 'normal', practice: false, textSize: 1, fpsCap: 0, haptics: true }, stats: {} };
+    settings: { quality: 'medium', gfx: 3, music: 0.6, sfx: 0.8, keys: JSON.parse(JSON.stringify(DEFAULT_KEYS)), shake: true, reduceFlash: false, showFps: false, zoom: 1, autoQuality: true, difficulty: 'normal', practice: false, textSize: 1, fpsCap: 0, haptics: true }, stats: {} };
 }
 export function loadSave(): SaveData {
   try {
     const raw = localStorage.getItem(KEY); if (!raw) return defaultSave();
     const d = JSON.parse(raw) as SaveData; const base = defaultSave();
     const out = { ...base, ...d, settings: { ...base.settings, ...d.settings, keys: { ...base.settings.keys, ...(d.settings?.keys ?? {}) } } };
-    if (!d.settings?.gfx) { out.settings.quality = 'ultra'; out.settings.gfx = 2; } // one-time move to the new graphics modes, default Ultra
+    if ((d.settings?.gfx ?? 0) < 3) { out.settings.quality = 'medium'; out.settings.gfx = 3; } // one-time move: default graphics is now Medium
     return out;
   } catch { return defaultSave(); }
 }

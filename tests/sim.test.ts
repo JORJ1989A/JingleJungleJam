@@ -225,11 +225,11 @@ describe('determinism, saves and budgets', () => {
     const run = () => { const g = new Game(LEVELS[1], 'elf', 'frosty', 5); for (let i = 0; i < 400; i++) { const inp = emptyInput(); inp.right = true; inp.jump = i % 40 < 12; inp.jumpPressed = i % 40 === 0; g.step(1 / 60, inp); } return [g.p.x, g.p.y, g.candy]; };
     expect(run()).toEqual(run());
   });
-  it('migrates an old save to Ultra once and keeps progress', () => {
+  it('migrates an old save to Medium once and keeps progress', () => {
     const store: Record<string, string> = {};
     (globalThis as unknown as { localStorage: unknown }).localStorage = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v; } };
     const old = defaultSave(); old.unlocked = 7; old.settings.quality = 'high'; delete (old.settings as { gfx?: number }).gfx; store['jingle-jungle-jam-save-v1'] = JSON.stringify(old);
-    const s = loadSave(); expect(s.unlocked).toBe(7); expect(s.settings.quality).toBe('ultra'); expect(s.settings.gfx).toBe(2);
+    const s = loadSave(); expect(s.unlocked).toBe(7); expect(s.settings.quality).toBe('medium'); expect(s.settings.gfx).toBe(3);
     s.settings.quality = 'low'; store['jingle-jungle-jam-save-v1'] = JSON.stringify(s); expect(loadSave().settings.quality).toBe('low');
   });
   it('keeps the fine hero detail inside a budget per hero at Ultra and Supercomputer', () => {
