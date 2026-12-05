@@ -1,0 +1,23 @@
+{
+  "name": "jingle-jungle-jam",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Jingle Jungle Jam: an original holiday 3D side-scrolling platformer (OneShotB)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@types/three": "^0.187.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}
