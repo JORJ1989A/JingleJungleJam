@@ -93,9 +93,9 @@ describe('boss fight flow', () => {
     const g = new Game(LEVELS.find(l => l.id === 'w1l4')!, 'fatman', 'frosty', 5);
     for (let i = 0; i < 120; i++) g.step(1 / 60, emptyInput());
     const b = g.boss!;
-    for (let n = 0; n < 9; n++) { b.state = 'stunned'; b.invuln = 0; b.t = 0; b.stunDur = 5; g.p.x = b.x; g.p.y = b.y + b.h * 0.8; g.p.vy = -6; g.p.invuln = 5; g.step(1 / 60, emptyInput()); b.invuln = 0; }
+    for (let n = 0; n < 9; n++) { b.state = 'stunned'; b.invuln = 0; b.t = 0; b.stunDur = 5; g.p.x = b.x; g.p.y = b.y + b.h * 0.8; g.p.vy = -6; g.p.invuln = 5; g.step(1 / 60, emptyInput()); while (g.hitstop > 0) g.step(1 / 60, emptyInput()); b.invuln = 0; }
     expect(b.state).toBe('dead');
-    for (let i = 0; i < 240; i++) g.step(1 / 60, emptyInput());
+    for (let i = 0; i < 700; i++) g.step(1 / 60, emptyInput());
     expect(g.exitOpen).toBe(true);
     const bell = g.level.pickups.find(p => p.kind === 'bell')!; expect(bell).toBeDefined();
     g.p.x = bell.x; g.p.y = bell.y - 1; g.step(1 / 60, emptyInput());
@@ -150,5 +150,44 @@ describe('moving platform segments are crossable', () => {
     }
     expect(total).toBeGreaterThan(5);
     expect(crossed).toBe(total);
+  });
+});
+
+describe('feel and safety-net improvements', () => {
+  const flat = () => { const g = new Game(LEVELS[0], 'frosty', 'elf', 5); g.introT = 0; return g; };
+  it('rescues the player from the first pit fall at the cost of a heart', () => {
+    const g = flat();
+    for (let i = 0; i < 90; i++) g.step(1 / 60, emptyInput()); // stand on safe ground for a while
+    const x0 = g.p.x; g.p.y = -30; g.step(1 / 60, emptyInput());
+    expect(g.p.mode).toBe('normal'); expect(g.p.hp).toBe(2); expect(Math.abs(g.p.x - x0)).toBeLessThan(1); expect(g.rescues).toBe(1);
+  });
+  it('a pit fall on the last heart is a real death', () => {
+    const g = flat(); for (let i = 0; i < 90; i++) g.step(1 / 60, emptyInput());
+    g.p.hp = 1; g.p.y = -30; g.step(1 / 60, emptyInput()); expect(g.p.mode).toBe('dead');
+  });
+  it('down + jump drops through one-way platforms', () => {
+    const g = flat(); const pl = makePlat(9999, 'oneway', 0, 20, 4, 3.5); g.level.platforms.push(pl);
+    g.p.x = 8; g.p.y = 4; g.p.vy = 0; for (let i = 0; i < 20; i++) g.step(1 / 60, emptyInput());
+    expect(g.p.standing).toBe(pl);
+    const inp = emptyInput(); inp.down = true; inp.jumpPressed = true; inp.jump = true; g.step(1 / 60, inp);
+    for (let i = 0; i < 30; i++) g.step(1 / 60, emptyInput());
+    expect(g.p.y).toBeLessThan(3.5);
+  });
+  it('chained stomps build a combo and pay out candy', () => {
+    const g = flat(); g.spawnEnemy('coal', 12, 0); g.spawnEnemy('coal', 12.2, 0);
+    const [a, b] = g.level.enemies.slice(-2); a.vx = b.vx = 0;
+    g.p.x = 12; g.p.y = 0.9; g.p.vy = -8; g.p.onGround = false; const before = g.candy;
+    g.step(1 / 60, emptyInput()); while (g.hitstop > 0) g.step(1 / 60, emptyInput());
+    g.p.y = b.y + 0.9; g.p.vy = -8; b.x = g.p.x; b.alive = true; g.step(1 / 60, emptyInput());
+    expect(g.bestCombo).toBeGreaterThanOrEqual(1); expect(g.candy).toBeGreaterThan(before);
+  });
+  it('awards a rank and a par time', () => {
+    const g = flat(); const r = g.result(); expect(['S', 'A', 'B', 'C']).toContain(r.rank); expect(r.par).toBeGreaterThan(30);
+  });
+  it('frosty takes double damage from fire', () => {
+    const g = new Game(LEVELS.find(l => l.id === 'w3l2')!, 'frosty', 'elf', 5); g.introT = 0;
+    const fire = g.level.hazards.find(h => h.kind === 'fire')!; fire.active = true;
+    g.p.x = (fire.l + fire.r) / 2; g.p.y = fire.b; g.step(1 / 60, emptyInput());
+    expect(g.p.hp).toBeLessThanOrEqual(1);
   });
 });

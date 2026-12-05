@@ -34,15 +34,15 @@ export function bossPhase(hp: number) { return hp > 6 ? 0 : hp > 3 ? 1 : 2; }
 export function hitBoss(g: Game, b: Boss): boolean {
   if (b.state !== 'stunned' || b.invuln > 0) return false;
   b.hp -= 1; b.invuln = 1.0; b.flash = 0.5;
-  g.emit('bossHit', b.x, b.y + b.h * 0.6); g.shake = Math.max(g.shake, 0.5);
+  g.emit('bossHit', b.x, b.y + b.h * 0.6); g.shake = Math.max(g.shake, 0.5); g.hitstop = 0.11;
   if (b.hp <= 0) {
     b.state = 'dead'; b.dying = 2.2; g.emit('boom', b.x, b.y + b.h / 2, 3);
-    g.projectiles.length = 0; for (const e of g.level.enemies) if (e.alive) { e.alive = false; e.deadT = 0.5; }
+    g.projectiles.length = 0; g.slowT = 1.3; for (const e of g.level.enemies) if (e.alive) { e.alive = false; e.deadT = 0.5; }
     return true;
   }
   const np = bossPhase(b.hp);
   b.state = 'hurt'; b.t = 0;
-  if (np !== b.phase) { b.phase = np; b.t = -0.8; g.emit('bossRoar', b.x, b.y + b.h, np); g.projectiles.length = 0; g.toast(np === 1 ? `${b.name} is getting angry!` : `${b.name} is furious!`); }
+  if (np !== b.phase) { b.phase = np; b.t = -0.8; g.emit('bossRoar', b.x, b.y + b.h, np); g.projectiles.length = 0; { const a = g.level.arena!; g.level.pickups.push({ id: g.level.nextId++, kind: 'heart', x: (a.l + a.r) / 2, y: 1.3, letter: 0, taken: false }); } g.toast(np === 1 ? `${b.name} is getting angry!` : `${b.name} is furious!`); }
   return true;
 }
 
@@ -74,6 +74,7 @@ export function updateBoss(g: Game, b: Boss, dt: number) {
       break;
     case 'telegraph':
       if (b.attack !== 'charge') face();
+      if (b.attack === 'slam') b.targetX = p.x;
       if (b.t > TELE[b.attack] / spd) beginAttack(g, b, spd);
       break;
     case 'attack': runAttack(g, b, dt, spd, minX, maxX); break;

@@ -1,6 +1,6 @@
 import type { Platform } from './types';
 
-export interface Body { x: number; y: number; w: number; h: number; vx: number; vy: number; onGround: boolean; standing: Platform | null; }
+export interface Body { x: number; y: number; w: number; h: number; vx: number; vy: number; onGround: boolean; standing: Platform | null; dropT?: number; }
 export interface MoveResult { wall: number; wallPlat: Platform | null; ceiling: boolean; landed: Platform | null; wasAirborne: boolean; }
 
 export const isSolid = (p: Platform) => !p.broken && !p.fallen;
@@ -29,6 +29,7 @@ export function moveBody(body: Body, plats: Platform[], dt: number): MoveResult 
   body.standing = null; body.onGround = false;
   for (const p of plats) {
     if (!isSolid(p) || !overlapX(body, p)) continue;
+    if (p.kind === 'oneway' && (body.dropT ?? 0) > 0) continue;
     const prevTop = p.t - p.dy;
     if (body.vy <= 0 && body.y <= p.t + 1e-3 && prevY >= prevTop - 0.04 && body.y > p.b - 1.5) {
       body.y = p.t; body.vy = 0; body.onGround = true; body.standing = p; res.landed = p;

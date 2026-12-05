@@ -10,7 +10,7 @@ import type { Enemy, HeroId, InputState, Level, LevelDef, SimEvent, Platform, Ca
 
 export interface Proj {
   id: number; kind: 'gift' | 'fire' | 'ice' | 'wave' | 'icicle'; x: number; y: number; vx: number; vy: number;
-  r: number; life: number; friendly: boolean; warn: number;
+  r: number; life: number; friendly: boolean; warn: number; bounces?: number;
 }
 export type PlayerMode = 'normal' | 'dead' | 'cannon' | 'flight' | 'hook';
 export interface Player extends Body {
@@ -19,6 +19,7 @@ export interface Player extends Body {
   pounding: boolean; specialCd: number; snowT: number; dashT: number; dashSp: number; spinT: number; swapCd: number;
   mode: PlayerMode; deadT: number; cannon: Cannon | null; cannonT: number; flightT: number;
   hookTarget: Anchor | null; hookT: number; anim: string; landSquash: number; trail: { x: number; y: number }[];
+  dropT: number; boostT: number; combo: number; lastSafe: { x: number; y: number } | null; safeT: number;
 }
 export type GameState = 'playing' | 'complete' | 'gameover';
 
@@ -30,6 +31,7 @@ export class Game {
   secrets = 0; deaths = 0; state: GameState = 'playing'; exitOpen = true; shake = 0; mods: Mods;
   checkpoint: { x: number; y: number }; input: InputState = emptyInput(); chaseDelay = 2.5; toastMsg = ''; toastT = 0;
   enemiesDefeated = 0; kills = 0; nextPid = 1; introT = 1.4; bounced = 0;
+  hitstop = 0; slowT = 0; toastQ: string[] = []; hintsShown = new Set<number>(); rescues = 0; bestCombo = 0;
 
   constructor(def: LevelDef | Level, lead: HeroId, partner: HeroId, lives = 5) {
     this.level = 'platforms' in def ? def : buildLevel(def);
@@ -42,6 +44,7 @@ export class Game {
       hero: lead, partner, facing: 1, hp: 3, maxHp: 3, invuln: 0, stun: 0, coyote: 0, jumpBuf: 0, jumpsUsed: 0, jumping: false,
       rollT: 0, rollCd: 0, airRolled: false, pounding: false, specialCd: 0, snowT: 0, dashT: 0, dashSp: 0, spinT: 0, swapCd: 0,
       mode: 'normal', deadT: 0, cannon: null, cannonT: 0, flightT: 0, hookTarget: null, hookT: 0, anim: 'idle', landSquash: 0, trail: [],
+      dropT: 0, boostT: 0, combo: 0, lastSafe: null, safeT: 0,
     };
     if (this.level.boss && this.level.bossSpawn) { this.boss = createBoss(this.level.boss, this.level.bossSpawn.x, 0); this.exitOpen = false; }
     if (this.level.def.mode === 'boss') this.exitOpen = false;
@@ -49,7 +52,10 @@ export class Game {
 
   // ---- helpers exposed to boss code ----
   emit(t: string, x: number, y: number, n?: number, msg?: string) { this.events.push({ t, x, y, n, msg }); }
-  toast(msg: string) { this.toastMsg = msg; this.toastT = 2.4; this.emit('toast', 0, 0, 0, msg); }
+  toast(msg: string) {
+    if (this.toastT > 0.4 && this.toastMsg !== msg) { if (this.toastQ.length < 4 && !this.toastQ.includes(msg)) this.toastQ.push(msg); return; }
+    this.toastMsg = msg; this.toastT = 2.2; this.emit('toast', 0, 0, 0, msg);
+  }
   drain(): SimEvent[] { const e = this.events; this.events = []; return e; }
   spawnProj(kind: Proj['kind'], x: number, y: number, vx: number, vy: number, warn: number) {
     const r = kind === 'wave' ? 0.5 : kind === 'icicle' ? 0.5 : 0.4;
@@ -58,8 +64,9 @@ export class Game {
   spawnEnemy(kind: EnemyKind, x: number, y: number) {
     const sizes: Record<EnemyKind, [number, number]> = { coal: [1.0, 0.95], nut: [1.0, 1.6], gremlin: [0.95, 0.95], drone: [1.1, 0.9], hog: [1.2, 1.0] };
     const [w, h] = sizes[kind];
+    if (this.boss && this.level.enemies.filter(e => e.alive).length >= 4) return;
     this.level.enemies.push({ id: this.level.nextId++, kind, x, y, w, h, vx: 0, vy: 0, dir: x < this.p.x ? 1 : -1, alive: true, deadT: 0, baseX: x, baseY: y, t: 0,
-      onGround: false, standing: null, hopT: 0.4, armored: kind === 'nut', spiky: kind === 'hog', active: true });
+      onGround: false, standing: null, hopT: 0.4, armored: kind === 'nut', spiky: kind === 'hog', active: true, swoop: 0, tx: 0, ty: 0, sx: 0, sy: 0 });
   }
   openExit() {
     this.exitOpen = true; const a = this.level.arena!;
@@ -73,8 +80,11 @@ export class Game {
   // ---- main step ----
   step(dt: number, inp: InputState) {
     if (this.state !== 'playing') return;
+    if (this.hitstop > 0) { this.hitstop -= dt; this.input = inp; return; }
+    if (this.slowT > 0) { this.slowT -= dt; dt *= 0.35; }
     this.input = inp; this.time += dt; this.shake = Math.max(0, this.shake - dt * 2.2);
     this.toastT = Math.max(0, this.toastT - dt);
+    if (this.toastT <= 0 && this.toastQ.length) this.toast(this.toastQ.shift()!);
     if (this.introT > 0) { this.introT -= dt; if (this.boss) { this.updatePlatforms(dt); return; } }
     this.levelTime += dt;
     this.updatePlatforms(dt);
@@ -108,7 +118,7 @@ export class Game {
   hurtPlayer(srcX: number, dmg = 1) {
     const p = this.p, h = HEROES[p.hero];
     if (p.invuln > 0 || p.snowT > 0 || p.mode === 'dead' || p.mode === 'flight' || p.mode === 'cannon') return;
-    p.hp -= dmg; p.invuln = 1.7 * this.mods.invuln; p.pounding = false; p.rollT = 0; p.dashT = 0; p.spinT = 0;
+    p.hp -= dmg; p.invuln = 1.7 * this.mods.invuln; p.pounding = false; p.rollT = 0; p.dashT = 0; p.spinT = 0; p.combo = 0; this.hitstop = 0.08;
     this.emit('hurt', p.x, p.y + 1, 0);
     if (p.hp <= 0) { this.killPlayer('hurt'); return; }
     if (!h.knockResist) { p.vx = (p.x < srcX ? -1 : 1) * 7; p.vy = 9; p.stun = 0.28; }
@@ -124,7 +134,7 @@ export class Game {
     this.lives--;
     if (this.lives < 0) { this.state = 'gameover'; this.emit('gameover', p.x, p.y, 0); return; }
     p.mode = 'normal'; p.hp = p.maxHp; p.x = this.checkpoint.x; p.y = this.checkpoint.y; p.vx = p.vy = 0;
-    p.invuln = 2; p.rollT = p.snowT = p.dashT = p.spinT = 0; p.pounding = false; p.onGround = false; p.standing = null;
+    p.invuln = 2.5; p.rollT = p.snowT = p.dashT = p.spinT = 0; p.pounding = false; p.onGround = false; p.standing = null;
     if (this.level.chase) { this.level.chase.x = this.checkpoint.x - 16; this.chaseDelay = 2; }
     this.projectiles.length = 0; this.emit('respawn', p.x, p.y, 0);
   }
@@ -169,12 +179,13 @@ export class Game {
     const p = this.p, h = HEROES[p.hero], lv = this.level, mods = this.mods;
     p.invuln = Math.max(0, p.invuln - dt); p.stun = Math.max(0, p.stun - dt); p.rollCd = Math.max(0, p.rollCd - dt);
     p.specialCd = Math.max(0, p.specialCd - dt); p.swapCd = Math.max(0, p.swapCd - dt); p.landSquash = Math.max(0, p.landSquash - dt * 4);
+    p.dropT = Math.max(0, p.dropT - dt); p.boostT = Math.max(0, p.boostT - dt);
     p.rollT = Math.max(0, p.rollT - dt); p.snowT = Math.max(0, p.snowT - dt); p.dashT = Math.max(0, p.dashT - dt); p.spinT = Math.max(0, p.spinT - dt);
 
     if (p.mode === 'dead') { p.deadT -= dt; p.vy -= 38 * dt; p.y += p.vy * dt; p.anim = 'dead'; if (p.deadT <= 0) this.respawn(); return; }
 
     if (inp.swapPressed && p.swapCd <= 0 && p.partner !== p.hero && p.mode === 'normal') {
-      const old = p.hero; p.hero = p.partner; p.partner = old; this.mods = partnerMods(p.partner); p.swapCd = 0.6;
+      const old = p.hero; p.hero = p.partner; p.partner = old; this.mods = partnerMods(p.partner); p.swapCd = 0.6; p.invuln = Math.max(p.invuln, 0.6);
       const nh = HEROES[p.hero]; p.w = nh.w * 0.75; p.h = nh.h * 0.95; p.rollT = p.snowT = p.dashT = p.spinT = 0; p.jumpsUsed = 0;
       this.emit('swap', p.x, p.y + 1, 0);
       this.updatePlayer(0.0001, { ...inp, swapPressed: false }); return;
@@ -210,6 +221,8 @@ export class Game {
       p.flightT += dt;
     } else if (p.rollT > 0) {
       p.vx = p.facing * h.rollSpeed;
+    } else if (p.boostT > 0 && !p.onGround) {
+      p.vx = approach(p.vx, dirIn * maxSp * 1.15 + (dirIn === 0 ? p.facing * maxSp * 0.6 : 0), 6 * dt);
     } else if (p.dashT > 0) {
       p.vx = p.facing * p.dashSp;
     } else if (p.snowT > 0) {
@@ -222,11 +235,15 @@ export class Game {
     }
 
     // Jump
-    if (p.onGround) { p.coyote = 0.1; p.jumpsUsed = 0; p.airRolled = false; } else p.coyote -= dt;
-    if (inp.jumpPressed) p.jumpBuf = 0.13; else p.jumpBuf -= dt;
+    if (p.onGround) { p.coyote = 0.12; p.jumpsUsed = 0; p.airRolled = false; } else p.coyote -= dt;
+    if (inp.jumpPressed) p.jumpBuf = 0.16; else p.jumpBuf -= dt;
+    if (inp.down && inp.jumpPressed && p.onGround && p.standing?.kind === 'oneway' && p.mode === 'normal') { p.dropT = 0.3; p.y -= 0.06; p.onGround = false; p.standing = null; p.jumpBuf = 0; this.emit('drop', p.x, p.y, 0); }
     if (p.jumpBuf > 0 && p.mode === 'normal' && p.stun <= 0 && !p.pounding) {
       if (p.onGround && p.standing?.kind === 'bounce') { p.vy = 27 * this.mods.bounce; p.jumpBuf = 0; p.jumping = false; p.coyote = 0; this.emit('bounce', p.x, p.y, 1); }
-      else if (p.coyote > 0) { p.vy = h.jumpV * mods.jump; p.jumpBuf = 0; p.coyote = 0; p.jumping = true; this.emit('jump', p.x, p.y, 0); }
+      else if (p.coyote > 0) {
+        p.vy = h.jumpV * mods.jump; p.jumpBuf = 0; p.coyote = 0; p.jumping = true; this.emit('jump', p.x, p.y, 0);
+        if (p.rollT > 0) { p.rollT = 0; p.boostT = 0.45; p.vx = p.facing * h.rollSpeed * 1.1; this.emit('rolljump', p.x, p.y, 0); }
+      }
       else if (h.doubleJump && p.jumpsUsed < 1 && !p.onGround) { p.vy = h.jumpV * 0.92 * mods.jump; p.jumpsUsed++; p.jumpBuf = 0; p.jumping = true; this.emit('jump', p.x, p.y, 1); }
     }
     if (!inp.jump && p.jumping && p.vy > 0) { p.vy *= 0.5; p.jumping = false; }
@@ -243,6 +260,7 @@ export class Game {
     if (p.pounding) { p.vy = -36; p.vx *= 0.9; }
     else {
       let g = h.gravity; if (p.dashT > 0) g *= 0.1; if (p.spinT > 0) g *= 0.25; if (p.vy < 0) g *= 1.2;
+      if (inp.jump && Math.abs(p.vy) < 2.4 && !p.onGround && p.mode === 'normal') g *= 0.62;
       p.vy -= g * dt;
       if (h.glide && inp.jump && p.vy < -2.6 && !p.onGround && p.mode === 'normal' && p.stun <= 0) p.vy = Math.max(p.vy, -2.6);
       p.vy = Math.max(p.vy, h.floaty ? -15 : -32);
@@ -259,7 +277,7 @@ export class Game {
     }
     if (res.landed) {
       if (res.wasAirborne) {
-        p.landSquash = 1; this.emit('land', p.x, p.y, 0); p.jumpsUsed = 0;
+        p.landSquash = 1; this.emit('land', p.x, p.y, 0); p.jumpsUsed = 0; p.combo = 0;
         if (p.pounding) {
           p.pounding = false; const r = HEROES[p.hero].poundRadius * mods.poundMul;
           this.radial(p.x, p.y + 0.3, r, true); this.shake = Math.max(this.shake, 0.55 + r * 0.08); this.emit('pound', p.x, p.y, r);
@@ -275,11 +293,21 @@ export class Game {
     // Bounds
     if (lv.arena) p.x = Math.max(lv.arena.l + p.w / 2, Math.min(lv.arena.r - p.w / 2, p.x));
     else if (p.x < 0.6) { p.x = 0.6; if (p.vx < 0) p.vx = 0; }
-    if (p.y < lv.deathY) { this.killPlayer('pit'); return; }
+    if (p.onGround && p.standing && p.mode === 'normal' && (p.standing.kind === 'ground' || p.standing.kind === 'ice' || p.standing.kind === 'belt') && p.x > p.standing.l + 1 && p.x < p.standing.r - 1 && p.standing.r - p.standing.l >= 3) {
+      p.safeT += dt; if (p.safeT > 0.35) { p.lastSafe = { x: p.x, y: p.y }; p.safeT = 0; }
+    } else if (!p.onGround) p.safeT = 0;
+    if (p.y < lv.deathY) {
+      const ok = p.lastSafe && p.hp > 1 && !lv.arena && !(lv.chase && p.lastSafe.x < lv.chase.x + 4);
+      if (ok) {
+        p.hp -= 1; p.x = p.lastSafe!.x; p.y = p.lastSafe!.y + 0.05; p.vx = p.vy = 0; p.invuln = 2; p.rollT = p.snowT = p.dashT = p.spinT = 0; p.pounding = false; p.mode = 'normal'; p.combo = 0; this.rescues++;
+        this.emit('rescue', p.x, p.y, 0); this.toast('Whoa! Rescued from the pit (-1 heart)'); return;
+      }
+      this.killPlayer('pit'); return;
+    }
 
     // Hazards, cannons, anchors
     for (const hz of lv.hazards) if (hz.active && overlapBox(p.x, p.y, p.w * 0.8, p.h * 0.8, (hz.l + hz.r) / 2, hz.b, hz.r - hz.l, hz.t - hz.b)) {
-      if (p.snowT <= 0) { this.hurtPlayer((hz.l + hz.r) / 2); if ((p.mode as PlayerMode) !== 'dead') p.vy = Math.max(p.vy, 10); }
+      if (p.snowT <= 0) { this.hurtPlayer((hz.l + hz.r) / 2, p.hero === 'frosty' && hz.kind === 'fire' ? 2 : 1); if ((p.mode as PlayerMode) !== 'dead') p.vy = Math.max(p.vy, 10); }
     }
     for (const c of lv.cannons) {
       if (p.mode === 'normal' && !c.occupied && c.cooldown <= 0 && Math.abs(p.x - c.x) < 1.0 && Math.abs(p.y + 0.8 - (c.y + 0.7)) < 1.6) {
@@ -299,7 +327,7 @@ export class Game {
 
   // ---- enemies ----
   killEnemy(e: Enemy) {
-    if (!e.alive) return; e.alive = false; e.deadT = 0.6; this.kills++;
+    if (!e.alive) return; e.alive = false; e.deadT = 0.6; this.kills++; this.hitstop = Math.max(this.hitstop, 0.03);
     this.emit('kill', e.x, e.y + e.h / 2, e.kind === 'nut' ? 1 : 0);
     this.addCandy(2);
   }
@@ -320,7 +348,15 @@ export class Game {
       e.t += dt;
       if (e.kind === 'drone') {
         const nx = e.baseX + Math.sin(e.t * 0.9) * 4; e.dir = Math.cos(e.t * 0.9) > 0 ? 1 : -1;
-        e.x = nx; e.y = e.baseY + Math.sin(e.t * 1.7) * 0.6;
+        e.hopT -= dt;
+        if (e.swoop > 0) {
+          e.swoop -= dt; const u = e.swoop > 0.5 ? (1 - (e.swoop - 0.5) / 0.5) : e.swoop / 0.5;
+          e.x = e.sx + (e.tx - e.sx) * u; e.y = e.sy + (e.ty - e.sy) * u; e.dir = e.tx > e.sx ? 1 : -1;
+          if (e.swoop <= 0) e.hopT = 3;
+        } else {
+          e.x = nx; e.y = e.baseY + Math.sin(e.t * 1.7) * 0.6;
+          if (e.hopT <= 0 && Math.abs(p.x - e.x) < 5.5 && p.y < e.y - 0.6 && p.y > e.y - 6 && p.mode === 'normal') { e.swoop = 1.0; e.sx = e.x; e.sy = e.y; e.tx = p.x; e.ty = p.y + 0.6; this.emit('swoop', e.x, e.y, 0); }
+        }
       } else {
         const speed = e.kind === 'nut' ? 1.6 : e.kind === 'hog' ? 1.9 : 2.3;
         if (e.kind === 'gremlin') {
@@ -344,7 +380,11 @@ export class Game {
         else if (p.vy < 0 && p.y > e.y + e.h * 0.5 && p.mode === 'normal') {
           if (e.spiky) this.hurtPlayer(e.x);
           else if (e.armored) { p.vy = 10; this.emit('clink', e.x, e.y + e.h, 0); }
-          else { this.killEnemy(e); p.vy = (inp.jump ? 17 : 12) * HEROES[p.hero].bounceMul * this.mods.bounce; p.jumpsUsed = 0; p.jumping = false; this.emit('stomp', e.x, e.y + e.h, 0); }
+          else {
+            this.killEnemy(e); p.vy = (inp.jump ? 17 : 12) * HEROES[p.hero].bounceMul * this.mods.bounce; p.jumpsUsed = 0; p.jumping = false; p.airRolled = false;
+            p.combo++; this.bestCombo = Math.max(this.bestCombo, p.combo); this.emit('stomp', e.x, e.y + e.h, p.combo);
+            if (p.combo >= 2) { this.addCandy(Math.min(20, p.combo * 3)); this.toast(`Stomp combo x${p.combo}!`); }
+          }
         } else this.hurtPlayer(e.x);
       }
     }
@@ -380,7 +420,10 @@ export class Game {
         if ((pr.kind === 'fire' || pr.kind === 'ice') && (pr.y < 0.2 || (lv.arena && (pr.x < lv.arena.l || pr.x > lv.arena.r)))) { remove = true; this.emit('poof', pr.x, Math.max(pr.y, 0), pr.kind === 'fire' ? 1 : 2); }
         if (pr.kind === 'icicle' && pr.y < 0.1) { remove = true; this.emit('shatter', pr.x, 0, 0); }
         if (pr.kind === 'gift') {
-          for (const pl of lv.platforms) if (isSolid(pl) && pl.kind !== 'oneway' && pr.x > pl.l && pr.x < pl.r && pr.y > pl.b && pr.y < pl.t) { remove = true; this.emit('poof', pr.x, pr.y, 3); }
+          for (const pl of lv.platforms) if (isSolid(pl) && pl.kind !== 'oneway' && pr.x > pl.l && pr.x < pl.r && pr.y > pl.b && pr.y < pl.t) {
+            if (pr.vy < 0 && pr.y > pl.t - 0.7 && (pr.bounces ?? 0) < 1) { pr.bounces = (pr.bounces ?? 0) + 1; pr.vy = 8; pr.y = pl.t + 0.4; this.emit('poof', pr.x, pr.y, 3); }
+            else { remove = true; this.emit('poof', pr.x, pr.y, 3); }
+          }
           for (const e of lv.enemies) if (e.alive && overlapBox(pr.x, pr.y - pr.r, pr.r * 2, pr.r * 2, e.x, e.y, e.w, e.h)) { this.killEnemy(e); remove = true; }
           for (const c of lv.crates) if (!c.broken && overlapBox(pr.x, pr.y - pr.r, pr.r * 2, pr.r * 2, c.x, c.y, c.w, c.h)) { this.breakCrate(c); remove = true; }
           if (this.boss && overlapBox(pr.x, pr.y - pr.r, pr.r * 2, pr.r * 2, this.boss.x, this.boss.y, this.boss.w * 0.8, this.boss.h)) { hitBoss(this, this.boss); remove = true; this.emit('poof', pr.x, pr.y, 3); }
@@ -407,7 +450,8 @@ export class Game {
       const dx = p.x - k.x, dy = (p.y + p.h / 2) - k.y;
       let d = Math.hypot(dx, dy);
       if (k.kind === 'candy' && mag > 0 && d < mag && d > 0.01) { k.x += (dx / d) * 16 * dt; k.y += (dy / d) * 16 * dt; d = Math.hypot(p.x - k.x, p.y + p.h / 2 - k.y); }
-      const reach = k.kind === 'candy' ? 0.95 : 1.2;
+      if ((k.kind === 'ornament' || k.kind === 'letter') && d < 2.6 && d > 0.01) { k.x += (dx / d) * 9 * dt; k.y += (dy / d) * 9 * dt; d = Math.hypot(p.x - k.x, p.y + p.h / 2 - k.y); }
+      const reach = k.kind === 'candy' ? 0.95 : k.kind === 'ornament' || k.kind === 'letter' ? 1.5 : 1.2;
       if (d > reach) continue;
       k.taken = true;
       switch (k.kind) {
@@ -425,13 +469,20 @@ export class Game {
     }
     for (const cp of lv.checkpoints) {
       if (!cp.active && Math.abs(p.x - cp.x) < 1.3 && Math.abs(p.y - cp.y) < 2.5) {
-        cp.active = true; this.checkpoint = { x: cp.x, y: cp.y }; p.hp = Math.min(p.maxHp, p.hp + 1); this.emit('check', cp.x, cp.y, 0); this.toast('Checkpoint!');
+        cp.active = true; this.checkpoint = { x: cp.x, y: cp.y }; p.hp = p.maxHp; this.emit('check', cp.x, cp.y, 0); this.toast('Checkpoint!');
       }
     }
   }
 
+  private static HINTS = [
+    { x: 8, msg: 'Hold → to run. Press Space to jump!' }, { x: 30, msg: 'Jump on enemies to stomp them' }, { x: 58, msg: 'Press Shift to roll: it breaks crates' },
+    { x: 95, msg: 'Press ↓ in the air to ground pound' }, { x: 140, msg: 'Press Tab to swap heroes. Your partner gives a perk!' },
+    { x: 190, msg: 'Press C for your hero special' }, { x: 240, msg: 'Pound cracked floors to find secret rooms' },
+  ];
+  get chaseGap() { return this.level.chase ? this.p.x - this.level.chase.x : 99; }
   private updateMisc(dt: number) {
     const p = this.p, lv = this.level;
+    if (lv.def.id === 'w1l1') Game.HINTS.forEach((h, i) => { if (!this.hintsShown.has(i) && p.x > h.x && p.mode === 'normal') { this.hintsShown.add(i); this.toast(h.msg); } });
     if (lv.chase && p.mode !== 'dead') {
       if (this.chaseDelay > 0) this.chaseDelay -= dt; else lv.chase.x += lv.chase.speed * dt;
       if (p.x - 0.4 < lv.chase.x) this.killPlayer('chase');
@@ -445,7 +496,12 @@ export class Game {
 
   result() {
     const lettersN = this.letters.filter(Boolean).length;
-    return { time: this.levelTime, candy: this.candy, ornaments: this.ornaments.size, ornamentTotal: this.level.ornamentCount, letters: lettersN,
+    const boss = !!this.level.boss, par = boss ? 120 : Math.round(this.level.width / 6.5);
+    let score = 0;
+    if (boss) score = (this.deaths === 0 ? 8 : this.deaths <= 1 ? 5 : this.deaths <= 3 ? 3 : 0) + (this.levelTime < par ? 5 : this.levelTime < par * 1.6 ? 2 : 0) + (this.bestCombo >= 2 ? 1 : 0);
+    else score = this.ornaments.size * 2 + lettersN + (this.deaths === 0 ? 2 : 0) + (this.levelTime < par ? 2 : 0) + (this.secrets >= this.level.secretCount && this.level.secretCount > 0 ? 1 : 0);
+    const rank = score >= (boss ? 13 : 14) ? 'S' : score >= (boss ? 9 : 11) ? 'A' : score >= (boss ? 5 : 7) ? 'B' : 'C';
+    return { par, rank, rescues: this.rescues, bestCombo: this.bestCombo, time: this.levelTime, candy: this.candy, ornaments: this.ornaments.size, ornamentTotal: this.level.ornamentCount, letters: lettersN,
       secrets: this.secrets, secretTotal: this.level.secretCount, deaths: this.deaths, lives: this.lives, kills: this.kills,
       perfect: this.ornaments.size >= this.level.ornamentCount && lettersN === 5 };
   }

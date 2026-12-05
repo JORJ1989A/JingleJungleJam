@@ -29,7 +29,7 @@ function enemy(b: B, kind: EnemyKind, x: number, y: number) {
   const [w, h] = sizes[kind];
   b.L.enemies.push({ id: id(b), kind, x, y, w, h, vx: 0, vy: 0, dir: b.rng.chance(0.5) ? 1 : -1, alive: true, deadT: 0,
     baseX: x, baseY: y, t: b.rng.range(0, 6), onGround: false, standing: null, hopT: b.rng.range(0, 1.2),
-    armored: kind === 'nut', spiky: kind === 'hog', active: false });
+    armored: kind === 'nut', spiky: kind === 'hog', active: false, swoop: 0, tx: 0, ty: 0, sx: 0, sy: 0 });
 }
 function crate(b: B, x: number, y: number, contents: 'candy' | 'heart' | 'life' | 'none' = 'candy') {
   b.L.crates.push({ id: id(b), x, y, w: 1.1, h: 1.1, contents, broken: false });

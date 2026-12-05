@@ -25,6 +25,7 @@ export interface Enemy {
   id: number; kind: EnemyKind; x: number; y: number; w: number; h: number; vx: number; vy: number;
   dir: number; alive: boolean; deadT: number; baseX: number; baseY: number; t: number; onGround: boolean;
   standing: Platform | null; hopT: number; armored: boolean; spiky: boolean; active: boolean;
+  swoop: number; tx: number; ty: number; sx: number; sy: number;
 }
 export interface Pickup { id: number; kind: 'candy' | 'ornament' | 'letter' | 'heart' | 'life' | 'bell'; x: number; y: number; letter: number; taken: boolean; }
 export interface Crate { id: number; x: number; y: number; w: number; h: number; contents: 'candy' | 'heart' | 'life' | 'none'; broken: boolean; }
