@@ -17,11 +17,11 @@ const cyl = (rt: number, rb: number, h: number, m: THREE.Material, s = 10) => ne
 const cone = (r: number, h: number, m: THREE.Material, s = 10) => new THREE.Mesh(new THREE.ConeGeometry(r, h, s), m);
 const box = (w: number, h: number, d: number, m: THREE.Material) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
 const P = (o: THREE.Object3D, x: number, y: number, z: number) => { o.position.set(x, y, z); return o; };
-export const detail = { mult: 1 };
+export const detail = { mult: 1, clay: false };
 export function setDetail(n: number) { detail.mult = n; }
 function scatter(g: THREE.Group, rng: Rng, x0: number, x1: number, step0: number, fn: (x: number, i: number) => THREE.Object3D | null) {
   const step = step0 >= 70 ? step0 : Math.max(0.35, step0 / detail.mult); // sparse foreground framing is never multiplied so it cannot block the camera
-   let i = 0; for (let x = x0; x < x1; x += step * rng.range(0.7, 1.3), i++) { const o = fn(x, i); if (o) { const w = Math.sin(x * 12.9898 + i * 78.233) * 43758.5453, f = w - Math.floor(w), f2 = Math.abs(Math.sin(f * 91.7)); o.rotation.z += (f - 0.5) * 0.1; o.scale.x *= 0.92 + f2 * 0.16; o.scale.y *= 0.9 + f * 0.2; g.add(o); } }
+   let i = 0; for (let x = x0; x < x1; x += step * rng.range(0.7, 1.3), i++) { const o = fn(x, i); if (o) { const w = Math.sin(x * 12.9898 + i * 78.233) * 43758.5453, f = w - Math.floor(w), f2 = Math.abs(Math.sin(f * 91.7)); const k = detail.clay ? 2.6 : 1; o.rotation.z += (f - 0.5) * 0.1 * k; o.scale.x *= 1 + (f2 - 0.5) * 0.16 * k; o.scale.y *= 1 + (f - 0.5) * 0.2 * k; g.add(o); } }
 }
 const pastel = [0xff8fb3, 0xffd166, 0x8de1c0, 0x9ad0ff, 0xc3a6ff, 0xff9f7a];
 const stripe = (a: number, b: number, rep = 2) => mat(0xffffff, { map: stripeTex(a, b, rep), rough: 0.35 });

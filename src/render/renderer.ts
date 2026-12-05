@@ -6,11 +6,11 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { mat, noiseTex, stripeTex, crackTex, glowTex, arrowTex } from './materials';
+import { mat, noiseTex, stripeTex, crackTex, glowTex, arrowTex, setClayMaterials, look } from './materials';
 import * as M from './models';
 import { HERO_IDS } from '../sim/heroes';
 import { setHeroDetail, fine } from './heroFine';
-import { THEMES, skyFor, setDetail, addDetailLayer } from './themes';
+import { THEMES, skyFor, setDetail, addDetailLayer, detail } from './themes';
 import type { ThemeCfg } from './themes';
 import { Particles, Ambient, Rings } from './fx';
 import { Rng } from '../sim/rng';
@@ -18,9 +18,9 @@ import type { Game, Proj } from '../sim/game';
 import type { Level, Platform, SimEvent, HeroId, ThemeId, EnemyKind } from '../sim/types';
 
 const GRADE = {
-  uniforms: { tDiffuse: { value: null as THREE.Texture | null }, vig: { value: 0.65 }, tint: { value: new THREE.Color(1, 1, 1) }, flash: { value: 0 }, time: { value: 0 } },
+  uniforms: { tDiffuse: { value: null as THREE.Texture | null }, vig: { value: 0.65 }, tint: { value: new THREE.Color(1, 1, 1) }, flash: { value: 0 }, time: { value: 0 }, clay: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float vig; uniform vec3 tint; uniform float flash; uniform float time; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float vig; uniform vec3 tint; uniform float flash; uniform float time; uniform float clay; varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
     void main(){ vec2 c=vUv-0.5; float d=dot(c,c); vec2 off=c*d*0.004; vec3 col=vec3(texture2D(tDiffuse,vUv+off).r,texture2D(tDiffuse,vUv).g,texture2D(tDiffuse,vUv-off).b);
       float l=dot(col,vec3(0.299,0.587,0.114));
@@ -28,7 +28,7 @@ const GRADE = {
       col=mix(col,col*vec3(1.03,0.97,0.9),smoothstep(0.5,0.0,l)*0.55);
       col=mix(col,col*vec3(1.07,1.02,0.92),smoothstep(0.45,1.0,l)*0.6); col=col*1.04+vec3(0.04,0.03,0.022);
       l=dot(col,vec3(0.299,0.587,0.114)); col=mix(vec3(l),col,0.98); col*=tint; col*=1.0-vig*smoothstep(0.1,0.6,d);
-      float fr=floor(time*12.0); col+=(hash(floor(vUv*vec2(900.0,506.0))+fr)-0.5)*0.032; float fib=hash(floor(vUv*vec2(240.0,135.0)))*0.5+hash(floor(vUv*vec2(60.0,34.0)))*0.5; col*=0.975+fib*0.05; col+=flash;
+      float fr=floor(time*12.0); col=mix(col,col*vec3(1.05,1.0,0.93)+0.02,clay); col+=(hash(floor(vUv*vec2(900.0,506.0))+fr)-0.5)*(0.032+clay*0.03); float fib=hash(floor(vUv*vec2(240.0,135.0)))*0.5+hash(floor(vUv*vec2(60.0,34.0)))*0.5; col*=0.975+fib*(0.05+clay*0.06); col+=flash;
       gl_FragColor=vec4(col,1.0); }`,
 };
 
@@ -87,6 +87,13 @@ export class GameRenderer {
   resScale = 1;
   /** Smooth dynamic resolution: the game nudges this between 0.6 and 1 to hold frame rate before dropping a whole graphics mode. */
   setResScale(v: number) { v = Math.max(0.6, Math.min(1, v)); if (Math.abs(v - this.resScale) < 0.04) return; this.resScale = v; this.resize(); }
+  /** Claymation mode: clay materials, 12 fps stop-motion posing with a little frame-to-frame jitter, wobblier scenery. */
+  clay = false;
+  setClay(on: boolean) {
+    if (on === this.clay) return; this.clay = on; look.clay = on; detail.clay = on; setClayMaterials(on); this.grade.uniforms.clay.value = on ? 1 : 0;
+    if (this.mode === 'backdrop') this.showBackdrop(this.themeId, this.backdropHero);
+  }
+  private jit(id: number, f: number, amp: number) { const w = Math.sin(id * 12.9898 + f * 78.233) * 43758.5453; return ((w - Math.floor(w)) - 0.5) * amp; }
   setQuality(q: Quality) {
     const c = QCFG[q], was = this.quality; this.quality = q; setDetail(c.detail);
     if (fine.mult !== c.detail) { setHeroDetail(c.detail); if (this.rigs.size) this.rebuildHeroes(); }
@@ -381,8 +388,8 @@ export class GameRenderer {
       const dir = e.dir; r.root.position.set(e.x, e.y, 0); r.root.rotation.y = angleLerp(r.root.rotation.y, dir > 0 ? -0.45 : Math.PI + 0.45, 0.2);
       this.blob('e' + e.id, e.x, this.groundY(lv, e.x, e.y), e.w * 1.2, e.alive && e.kind !== 'drone' ? 0.3 : e.alive ? 0.22 : 0);
       if (!e.alive) { const u = Math.max(0, e.deadT / 0.6); r.root.scale.set(1 + (1 - u) * 0.4, Math.max(0.05, u * 0.5), 1 + (1 - u) * 0.4); continue; } r.root.scale.set(popS * pop, popS * pop, popS * pop);
-      const w = Math.sin(e.t * 9); r.inner.position.y = e.kind === 'drone' ? 0 : Math.abs(w) * 0.06; r.inner.rotation.z = e.kind === 'drone' ? -dir * 0.15 : w * 0.06;
-      r.parts.forEach((pt, i) => { if (e.kind === 'drone') pt.rotation.y = t * 30; else pt.rotation.z = Math.sin(e.t * 9 + i * Math.PI) * 0.7; });
+      const et = this.clay ? Math.floor(e.t * 12) / 12 : e.t; const w = Math.sin(et * 9); r.inner.position.y = e.kind === 'drone' ? 0 : Math.abs(w) * 0.06; r.inner.rotation.z = e.kind === 'drone' ? -dir * 0.15 : w * 0.06;
+      r.parts.forEach((pt, i) => { if (e.kind === 'drone') pt.rotation.y = t * 30; else pt.rotation.z = Math.sin(et * 9 + i * Math.PI) * 0.7; });
       if (e.kind === 'gremlin') r.inner.scale.set(1 - Math.min(0.2, Math.abs(e.vy) * 0.012) + (e.onGround ? -0.05 : 0.05), 1 + Math.min(0.25, Math.abs(e.vy) * 0.02), 1);
     }
     // --- hero & partner
@@ -392,13 +399,15 @@ export class GameRenderer {
     this.turn = angleLerp(this.turn, p.facing > 0 ? -0.5 : Math.PI + 0.5, 1 - Math.pow(0.0001, dt)); lead.root.rotation.y = this.turn;
     const anim = g.state === 'complete' && p.mode !== 'dead' ? 'win' : p.anim;
     this.heroFx(g, dt, anim);
-    M.poseRig(lead, { anim, t, vx: p.vx, vy: p.vy, squash: p.landSquash, invuln: p.mode === 'dead' ? 0 : p.invuln, facing: p.facing, speed: Math.abs(p.vx) });
+    const ts = this.clay ? Math.floor(t * 12) / 12 : t, sf = Math.floor(t * 12);
+    if (this.clay) { lead.root.position.x += this.jit(1, sf, 0.05); lead.root.position.y += Math.abs(this.jit(2, sf, 0.03)); lead.root.rotation.z = this.jit(3, sf, 0.07); } else lead.root.rotation.z = 0;
+    M.poseRig(lead, { anim, t: ts, vx: p.vx, vy: p.vy, squash: p.landSquash, invuln: p.mode === 'dead' ? 0 : p.invuln, facing: p.facing, speed: Math.abs(p.vx) });
     if (p.partner !== p.hero) {
       const pr = this.heroRig(p.partner), tr = p.trail, i = Math.max(0, tr.length - 18), c = tr[i] ?? { x: p.x, y: p.y }, c2 = tr[Math.max(0, i - 3)] ?? c;
       const mv = c.x - c2.x, vy = (c.y - c2.y) / 0.05; pr.root.position.set(c.x - p.facing * 0.9, c.y, -0.6);
       this.partnerTurn = angleLerp(this.partnerTurn, p.facing > 0 ? -0.5 : Math.PI + 0.5, 1 - Math.pow(0.0001, dt)); pr.root.rotation.y = this.partnerTurn;
       pr.root.scale.setScalar((M.buildHeroScale(p.partner)) * 0.78);
-      M.poseRig(pr, { anim: g.state === 'complete' ? 'win' : Math.abs(vy) > 1.2 ? (vy > 0 ? 'jump' : 'fall') : Math.abs(mv) > 0.01 ? 'run' : 'idle', t, vx: mv * 60, vy, squash: 0, invuln: 0, facing: p.facing, speed: Math.abs(mv) * 60 });
+      M.poseRig(pr, { anim: g.state === 'complete' ? 'win' : Math.abs(vy) > 1.2 ? (vy > 0 ? 'jump' : 'fall') : Math.abs(mv) > 0.01 ? 'run' : 'idle', t: ts, vx: mv * 60, vy, squash: 0, invuln: 0, facing: p.facing, speed: Math.abs(mv) * 60 });
     }
     // --- boss
     if (this.bossRig && g.boss) {

@@ -19,6 +19,7 @@ export function mat(color: number, o: MatOpts = {}): THREE.MeshStandardMaterial 
     m = new THREE.MeshStandardMaterial({ color, roughness: (o.metal ?? 0) > 0.3 ? (o.rough ?? 0.65) : Math.max(o.rough ?? 0.65, 0.62), metalness: o.metal ?? 0, bumpMap: grainTex(), bumpScale: 0.9, emissive: o.emissive ?? 0x000000,
       emissiveIntensity: o.ei ?? (o.emissive ? 1 : 0), map: o.map ?? null, transparent: o.transparent ?? (o.opacity !== undefined), opacity: o.opacity ?? 1,
       flatShading: o.flat ?? false, side: o.side ?? THREE.FrontSide });
+    if (look.clay) { m.roughness = Math.max(m.roughness, 0.9); m.metalness *= 0.15; m.bumpMap = fingerTex(); m.bumpScale = 2.4; }
     cache.set(key, m);
   }
   return m;
@@ -93,3 +94,27 @@ export function glowTex(color = '#ffffff'): THREE.Texture {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   });
 }
+
+/** Claymation mode: matte, fingerprinted, slightly soft clay look applied to every cached material. */
+let finger: THREE.Texture | null = null;
+function fingerTex(): THREE.Texture {
+  if (finger) return finger;
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d')!; g.fillStyle = '#808080'; g.fillRect(0, 0, 256, 256);
+  let seed = 4242; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let i = 0; i < 26; i++) { // thumbprint swirls: concentric arcs
+    const x = rnd() * 256, y = rnd() * 256, r0 = 4 + rnd() * 8, rot = rnd() * 6.28;
+    for (let k = 0; k < 7; k++) { g.strokeStyle = k % 2 ? 'rgba(60,60,60,.55)' : 'rgba(200,200,200,.55)'; g.lineWidth = 1.6; g.beginPath(); g.ellipse(x, y, r0 + k * 2.4, (r0 + k * 2.4) * 0.8, rot, 0.3, 5.4); g.stroke(); }
+  }
+  for (let i = 0; i < 500; i++) { const v = 128 + (rnd() - 0.5) * 90; g.fillStyle = `rgba(${v},${v},${v},.5)`; g.beginPath(); g.arc(rnd() * 256, rnd() * 256, 2 + rnd() * 8, 0, 7); g.fill(); }
+  finger = new THREE.CanvasTexture(c); finger.wrapS = finger.wrapT = THREE.RepeatWrapping; finger.repeat.set(2.5, 2.5); return finger;
+}
+export function setClayMaterials(on: boolean) {
+  for (const m of cache.values()) {
+    const u = m.userData as { clay0?: { rough: number; metal: number; bump: THREE.Texture | null; bs: number } };
+    if (on) { u.clay0 ??= { rough: m.roughness, metal: m.metalness, bump: m.bumpMap, bs: m.bumpScale }; m.roughness = Math.max(m.roughness, 0.9); m.metalness = m.metalness * 0.15; m.bumpMap = fingerTex(); m.bumpScale = 2.4; }
+    else if (u.clay0) { m.roughness = u.clay0.rough; m.metalness = u.clay0.metal; m.bumpMap = u.clay0.bump; m.bumpScale = u.clay0.bs; u.clay0 = undefined; }
+    m.needsUpdate = true;
+  }
+}
+/** Materials created while clay is on need the same treatment. */
+export const look = { clay: false };

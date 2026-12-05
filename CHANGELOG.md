@@ -99,3 +99,7 @@ Crumb (gingerbread runner, Sugar Sprint dash), Colonel Crack (nutcracker, Crack 
 
 ## Default graphics: High
 - New and existing saves move once to High (phones that already auto-picked Medium keep it). Ultra and Super stay one tap away in Settings.
+
+## Claymation mode (Settings > Claymation mode)
+- Clay materials (very matte, thumbprint bump), warmer and grainier grade, 12 fps stop-motion posing for heroes and enemies with small frame-to-frame jitter, and wobblier scenery.
+- Real-time effect in the existing renderer. It is NOT pre-rendered Blender sprites or maps.
